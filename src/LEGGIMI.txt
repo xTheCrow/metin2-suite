@@ -1,0 +1,77 @@
+METIN2 SUITE — Okey · Yutnori · Pesca · Timer           Creato da xTheCrow
+=========================================================================
+
+INSTALLAZIONE (Windows)
+  1. Doppio clic su installa.bat  (installa Python con winget se manca, poi le librerie)
+  2. Doppio clic su avvia.bat
+
+  In alternativa, senza installare Python: doppio clic su build_exe.bat crea la cartella
+  dist\Metin2Suite con Metin2Suite.exe (da copiare dove vuoi).
+  ⚠️ NON VERIFICATO: la costruzione dell'.exe non e' stata provata su Windows.
+     E' una cartella e non un file unico di proposito: gli helper partono come
+     processi separati e un .exe "onefile" si ri-estrarrebbe a ogni avvio (lento).
+
+SCHEDE
+  Timer    un timer per ogni personaggio e per ogni colonna.
+           - "＋ Colonna" aggiunge una colonna con il nome che vuoi (Boss, Compito, ...)
+           - il nome di ogni colonna si modifica nella casella in alto, ✕ la rimuove
+           - ogni colonna ha il suo cooldown (ore/minuti). Se hai molte colonne scorri
+             in orizzontale (barra in basso o Maiusc + rotella)
+           - chiudendo la finestra il programma resta vicino all'orologio e continua
+             a contare; clic destro sull'icona -> Esci
+  Okey     overlay sul gioco. Priorita': Argento / Oro / Dinamico (oro se la miglior
+           mossa ha > 30% di probabilita' di 400+, altrimenti argento).
+           Nell'overlay: O oro · A argento · D dinamico · Esc chiude.
+  Yutnori  overlay sul gioco. Tasti: S sovrapposte · T tabella · D diagnostica · Esc.
+  Pesca    consigliere per il Puzzle Pesca: legge lo schermo e ti dice se pescare normale o
+           usare un Deluxe, dove piazzare il pezzo o se scartarlo (baule L entro 10 mosse).
+
+  Gli helper si avviano/fermano dalla loro scheda (o dal menu dell'icona vicino
+  all'orologio). Okey e Yutnori leggono SOLO lo schermo: non cliccano, non scrivono,
+  non toccano la memoria del gioco.
+
+  Requisiti per Okey/Yutnori: finestra di gioco visibile e non coperta, scala Windows 100%,
+  gioco in italiano (le immagini di riferimento sono quelle).
+
+DOVE SONO I DATI
+  %APPDATA%\Metin2Suite\   timer (dati.json), storico Okey, statistiche Yutnori,
+                           posizione delle finestre, cartella log (mandala per la diagnosi).
+  Se avevi il vecchio Dungeon Timer, i suoi dati vengono ripresi al primo avvio.
+
+PESCA — COME FUNZIONA E COSA E' VERIFICATO
+  Legge lo schermo (solo cattura immagini, nessun input) e ricostruisce: celle piene (dal colore
+  dei pezzi), pezzo che stai tenendo col mouse (dal colore), Deluxe disponibili (riquadro in
+  alto a destra pieno/vuoto) e mosse fatte (riquadro «Quantita'»).
+    - a griglia ferma:   pesca dal baule normale oppure usa un Deluxe
+    - col pezzo in mano: dove piazzarlo (celle evidenziate) oppure scartarlo
+  Il calcolo e' esatto (programmazione dinamica su tutti i 16,7 milioni di stati e sul numero di
+  Deluxe) e punta al baule L: griglia piena in al massimo 10 mosse.
+
+  ✅ Verificato sugli screenshot: griglia 6x4 con celle 32x32 px, le 6 forme + il Deluxe 2x3 e il
+     loro colore (arancione singolo, blu barra, verde L, giallo angolo, rosso Z, ciano quadrato,
+     viola Deluxe), cifre 4x7 della «Quantita'» (0 e 3), riquadro Deluxe vuoto/pieno, sagoma grigia
+     (posizione valida) e rosso scuro (non valida).
+  ⚠️ Provato solo su frammenti di screenshot ricomposti, NON dal vivo: la lettura del pezzo mentre
+     lo trascini e' quella piu' delicata. Se qualcosa non torna: python pesca\diagnostica.py
+     (cattura lo schermo e scrive cosa legge) e mandami la cartella log.
+  ❓ Non so se la «Quantita'» sale quando peschi o quando piazzi: c'e' una casella nell'overlay
+     («conta gia' il pezzo in mano», predefinita: si'). Se i consigli sembrano sfasati di una mossa,
+     toglila.
+  ❓ Quanti Deluxe hai: il gioco mostra solo l'icona; l'overlay ne conta almeno 1 e puoi
+     correggere con + / − (fino a 4: quattro Deluxe riempiono da soli la griglia).
+  ❓ Le probabilita' dei pezzi normali (qui tutte uguali) sono lato server e non note.
+  Con griglia vuota e queste ipotesi la probabilita' di baule L con gioco ottimo e' scritta
+  nell'overlay (dipende dai Deluxe che hai).
+  Modalita' manuale (senza leggere lo schermo): tolta la spunta «Lettura automatica» scegli tu il
+  pezzo e le celle; oppure avvia con  python pesca\pesca_helper.py --manuale
+
+OKEY — STATISTICHE SIMULATE (600 partite intere per modalita', stessi mazzi)
+  Priorita' oro      oro 8,8%   argento o meglio 53,5%   bronzo 46,5%
+  Priorita' argento  oro 6,7%   argento o meglio 72,0%   bronzo 28,0%
+  Dinamico (>30%)    oro 6,5%   argento o meglio 72,0%   bronzo 28,0%
+  Margine d'errore 2-4 punti. Simulazioni col mazzo noto: nel gioco reale possono differire.
+
+NON VERIFICATO SU WINDOWS
+  Icona nel tray, suono, avvio con Windows e avvio degli helper come processi separati sono
+  stati provati solo su Linux (schermo virtuale). Se qualcosa non parte, apri la cartella
+  log (link in fondo a ogni scheda) e mandamela.

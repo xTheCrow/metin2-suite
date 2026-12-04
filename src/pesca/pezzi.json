@@ -1,0 +1,147 @@
+{
+ "_nota": "Forme CONFERMATE dagli screenshot del gioco (client italiano): singolo arancione, barra blu, L verde, angolo giallo (2 sopra + 1 sotto a destra), quadrato ciano, Z rossa, Deluxe viola 2x3. Ogni cella e' [riga, colonna]; nessuna rotazione. Se cambi una forma cancella primo_turno.json e rigenera con 'python pesca_engine.py --genera'.",
+ "griglia": [
+  4,
+  6
+ ],
+ "pezzi": {
+  "singolo": {
+   "etichetta": "Singolo (1)",
+   "celle": [
+    [
+     0,
+     0
+    ]
+   ],
+   "colore": "arancione"
+  },
+  "barra": {
+   "etichetta": "Barra verticale (3)",
+   "celle": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "colore": "blu"
+  },
+  "elle": {
+   "etichetta": "L (3)",
+   "celle": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "colore": "verde"
+  },
+  "angolo": {
+   "etichetta": "Angolo giallo (3)",
+   "celle": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "colore": "gialla"
+  },
+  "quadrato": {
+   "etichetta": "Quadrato 2x2 (4)",
+   "celle": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "colore": "ciano"
+  },
+  "zeta": {
+   "etichetta": "Z (4)",
+   "celle": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "colore": "rossa"
+  }
+ },
+ "deluxe": {
+  "etichetta": "Deluxe 2x3 (viola, 6)",
+  "celle": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "colore": "viola"
+ }
+}

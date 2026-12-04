@@ -1,0 +1,528 @@
+"""
+Okey Consigliere — overlay in tempo reale per il "Gioco di carte Okey" di Metin2.
+Creato da xTheCrow.
+
+Legge SOLO lo schermo (cattura immagini): non clicca, non scrive, non tocca la
+memoria del gioco. Riconosce da solo le carte in mano, il mazzo residuo e il
+punteggio, e consiglia la mossa con il motore Monte Carlo dell'Okey Helper.
+
+Uso:   python okey_overlay.py
+       python okey_overlay.py --immagine screenshot.png     (prova su una foto)
+"""
+import datetime
+import json
+import os
+import sys
+import threading
+import time
+import tkinter as tk
+
+import cv2
+import numpy as np
+
+try:
+    import mss
+except ImportError:
+    mss = None
+
+import okey_engine as E
+from okey_partita import Partita
+from okey_vision import Visione
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+# dove scrivere log/storico/posizione (la suite imposta M2S_DATA; da sola resta la cartella del programma)
+DATI = os.environ.get("M2S_DATA", BASE)
+CARTELLA_LOG = os.path.join(DATI, "log")
+os.makedirs(CARTELLA_LOG, exist_ok=True)
+SOGLIA_DINAMICO = 0.30      # modalita' dinamica: punta all'oro se P(oro) della miglior mossa supera il 30%
+_avvio = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+FILE_LOG = os.path.join(CARTELLA_LOG, f"okey_{_avvio}.log")
+_lock_log = threading.Lock()
+
+
+def log(testo):
+    riga = f"{datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3]}  {testo}"
+    with _lock_log:
+        try:
+            with open(FILE_LOG, "a", encoding="utf-8") as f:
+                f.write(riga + "\n")
+        except Exception:
+            pass
+    print(riga)
+
+
+COL_BG = "#1a1108"
+COL_PANEL = "#231808"
+COL_RIM = "#6b4c1a"
+COL_ORO = "#f0c030"
+COL_ARG = "#b8c4d0"
+COL_TXT = "#f0d080"
+COL_MUTO = "#8a7040"
+COL_VERDE = "#5a9a35"
+COL_ROSSO = "#c03020"
+COL_CARTE = ("#2a7fd0", "#d03030", "#e0b820")     # blu, rosso, giallo
+FPS = 3
+SIMULAZIONI = 1500
+
+
+class Stato:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.attivo = True
+        self.errore = None
+        self.ultimo_ok = 0.0
+        self.dati = None          # dict per l'interfaccia
+        self.target = 300         # 300 = argento, 400 = oro, 0 = dinamico (oro se P(oro) > 30%, altrimenti argento)
+        self.versione_target = 0
+        self.storico = {"oro": 0, "argento": 0, "bronzo": 0}
+
+
+# ---------------------------------------------------------------------------
+# Consiglio
+# ---------------------------------------------------------------------------
+def calcola_consiglio(p: Partita, target):
+    mano, deck = list(p.mano), p.mazzo_ignoto
+    dl = p.mazzo_x
+    res = E.evaluate(mano, deck, p.punti, sims=SIMULAZIONI, deck_len=dl)
+    if not res:
+        return None
+    if target == 0:                      # dinamico: decide a ogni mossa
+        target = 400 if max(r["p400"] for r in res) > SOGLIA_DINAMICO else 300
+    rk = E.rank_moves(res, SIMULAZIONI, target)
+    ordinate = rk["sorted"]
+    best = ordinate[0]
+    nxt = ordinate[1] if len(ordinate) > 1 else None
+    crit, tol = rk["criterion"], rk["tol"]
+
+    # le carte che il gioco ha tolto senza che le vedessimo restano nel conto
+    # del massimo teorico: e' solo un limite superiore, quindi va bene
+    max_disp = p.punti + E.max_remaining(E.mask_of(mano) | E.mask_of(deck))
+    oro_aperto = p.punti >= 400 or max_disp >= 400
+    arg_aperto = p.punti >= 300 or max_disp >= 300
+
+    avviso = ""
+    if target >= 400 and not oro_aperto:
+        avviso = f"Oro non più raggiungibile (max {max_disp}): ottimizzo l'argento."
+    elif target >= 300 and not arg_aperto:
+        avviso = f"Argento non più raggiungibile (max {max_disp}): ottimizzo il punteggio."
+
+    lungo = lambda c: f"{E.num(c)} {E.COL_NAME[E.col(c)]}"
+    etich = lambda m: ("Gioca " if m["type"] == "play" else "Scarta ") + \
+        " · ".join(lungo(c) for c in m["cards"])
+    if nxt is None:
+        perche = "Unica mossa disponibile."
+    elif crit == "mean":
+        perche = (f'Batte "{etich(nxt).lower()}" di '
+                  f'{best["mean"] - nxt["mean"]:.0f} punti di media.')
+    else:
+        gap = best[crit] - nxt[crit]
+        cosa = "sull'oro" if crit == "p400" else "sull'argento"
+        perche = (f'Alla pari con "{etich(nxt).lower()}" {cosa}: decide il punteggio medio.'
+                  if gap <= tol else
+                  f'Preferita a "{etich(nxt).lower()}" di {gap * 100:.1f} pp {cosa}.')
+    if best["type"] == "play":
+        perche += f' Vale +{best["pts"]} pt ({E.triple_kind(best["cards"])}).'
+
+    return {
+        "mossa": best, "titolo": etich(best), "perche": perche, "avviso": avviso,
+        "alternative": [{"nome": ("Gioca " if m["type"] == "play" else "Scarta ")
+                                  + " ".join(E.cname(c) for c in m["cards"]), "pts": m["pts"], "p400": m["p400"],
+                         "p300": m["p300"]} for m in ordinate[1:4]],
+        "p400": best["p400"], "p300": best["p300"], "oro_aperto": oro_aperto, "target_eff": target,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Ciclo di cattura
+# ---------------------------------------------------------------------------
+FILE_STORICO = os.path.join(DATI, "okey_storico.json")
+
+
+def _carica_storico():
+    try:
+        with open(FILE_STORICO) as f:
+            d = json.load(f)
+        return {k: int(d.get(k, 0)) for k in ("oro", "argento", "bronzo")}
+    except Exception:
+        return {"oro": 0, "argento": 0, "bronzo": 0}
+
+
+def _salva_storico(s):
+    try:
+        with open(FILE_STORICO, "w") as f:
+            json.dump(s, f)
+    except Exception:
+        pass
+
+
+def ciclo_cattura(stato: Stato, immagine=None):
+    visione = Visione()
+    partita = Partita()
+    stato.storico = _carica_storico()
+    cache = {"chiave": None, "target": None, "consiglio": None, "calcolo": False}
+    fine_registrata = False
+    mancante = False
+    ultimo_snapshot = 0.0
+
+    def calcola(chiave, target, snap):
+        try:
+            c = calcola_consiglio(snap, target)
+        except Exception as e:                                   # noqa
+            log(f"ERRORE calcolo consiglio: {e!r}")
+            c = None
+        cache.update(chiave=chiave, target=target, consiglio=c, calcolo=False)
+
+    sct = mss.mss() if (mss and immagine is None) else None
+    monitor = sct.monitors[0] if sct else None
+    log(f"AVVIO  sorgente={'immagine ' + immagine if immagine else monitor}  "
+        f"log={os.path.basename(FILE_LOG)}")
+    try:
+        while stato.attivo:
+            t0 = time.time()
+            try:
+                if immagine:
+                    schermo = cv2.imread(immagine)
+                else:
+                    schermo = cv2.cvtColor(np.array(sct.grab(monitor)), cv2.COLOR_BGRA2BGR)
+                lettura = visione.leggi(schermo)
+                if lettura is None:
+                    if not mancante:
+                        log(f"FINESTRA NON TROVATA  confidenza_max="
+                            f"{visione.ultima_confidenza:.3f} (serve >= 0.90)")
+                        mancante = True
+                    with stato.lock:
+                        stato.errore = "Finestra Okey non trovata sullo schermo"
+                else:
+                    mancante = False
+                    prima = (partita.mano[:], partita.mazzo_x, partita.punti)
+                    cambiato = partita.aggiorna(lettura)
+                    if any(s == "ignota" for s in lettura["mano"]) and \
+                            time.time() - ultimo_snapshot > 5:
+                        ultimo_snapshot = time.time()
+                        nome = f"carta_ignota_{datetime.datetime.now():%H%M%S}.png"
+                        x, y = lettura["origine"]
+                        cv2.imwrite(os.path.join(CARTELLA_LOG, nome),
+                                    schermo[max(0, y - 230):y + 40, max(0, x - 160):x + 190])
+                        log(f"CARTA ILLEGGIBILE  salvato log/{nome}")
+                    if cambiato:
+                        log(f"STATO mano={[E.cname(c) for c in partita.mano]} "
+                            f"X={partita.mazzo_x} punti={partita.punti} "
+                            f"usate={len(partita.usate)} mancanti={partita.mancanti}"
+                            + (f" (prima {prima})" if prima[0] != partita.mano else ""))
+
+                    fase = partita.fase()
+                    with stato.lock:
+                        target = stato.target
+                    consiglio = None
+                    if fase == "consiglio":
+                        chiave = partita.stato_chiave()
+                        if cache["chiave"] == chiave and cache["target"] == target:
+                            consiglio = cache["consiglio"]
+                        elif not cache["calcolo"]:
+                            cache["calcolo"] = True
+                            snap = Partita()
+                            snap.mano, snap.usate = list(partita.mano), set(partita.usate)
+                            snap.punti, snap.mazzo_x = partita.punti, partita.mazzo_x
+                            threading.Thread(target=calcola, args=(chiave, target, snap),
+                                             daemon=True).start()
+
+                    if fase == "fine" and not fine_registrata and partita.punti:
+                        k = partita.esito().lower()
+                        stato.storico[k] += 1
+                        _salva_storico(stato.storico)
+                        fine_registrata = True
+                        log(f"FINE PARTITA  punti={partita.punti} -> {k}")
+                    if fase != "fine":
+                        fine_registrata = False
+
+                    with stato.lock:
+                        stato.errore = None
+                        stato.ultimo_ok = time.time()
+                        stato.dati = {
+                            "fase": fase, "mano": list(partita.mano),
+                            "slot": lettura["mano"], "punti": partita.punti,
+                            "mazzo": partita.mazzo_x, "mancanti": partita.mancanti,
+                            "da_pescare": partita.da_pescare(),
+                            "inferite": sorted(partita.inferite),
+                            "consiglio": consiglio, "esito": partita.esito(),
+                            "calcolo": fase == "consiglio" and consiglio is None,
+                        }
+            except Exception as e:                                # noqa
+                log(f"ERRORE ciclo: {e!r}")
+                with stato.lock:
+                    stato.errore = f"Errore: {e}"
+            time.sleep(max(0.0, 1.0 / FPS - (time.time() - t0)))
+    finally:
+        if sct:
+            sct.close()
+
+
+# ---------------------------------------------------------------------------
+# Interfaccia
+# ---------------------------------------------------------------------------
+class Finestra:
+    FILE_POS = os.path.join(DATI, "okey_posizione.json")
+
+    def __init__(self, stato: Stato):
+        self.stato = stato
+        self.root = tk.Tk()
+        self.root.title("Okey Consigliere")
+        self.root.configure(bg=COL_BG)
+        self.root.attributes("-topmost", True)
+        self.root.overrideredirect(True)
+        self.root.geometry(self._posizione_salvata())
+
+        bordo = tk.Frame(self.root, bg=COL_RIM, padx=1, pady=1)
+        bordo.pack(fill="both", expand=True)
+        corpo = tk.Frame(bordo, bg=COL_PANEL, padx=14, pady=12)
+        corpo.pack(fill="both", expand=True)
+
+        barra = tk.Frame(corpo, bg=COL_PANEL)
+        barra.pack(fill="x")
+        tk.Label(barra, text="OKEY  ·  xTheCrow", bg=COL_PANEL, fg=COL_MUTO,
+                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        self.l_target = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_ORO,
+                                 font=("Segoe UI", 8, "bold"))
+        self.l_target.pack(side="right")
+        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · Esc   ", bg=COL_PANEL,
+                 fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
+        tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
+
+        self.l_titolo = tk.Label(corpo, text="In attesa…", bg=COL_PANEL, fg=COL_ORO,
+                                 font=("Segoe UI", 17, "bold"), anchor="w")
+        self.l_titolo.pack(fill="x")
+        self.l_sotto = tk.Label(corpo, text="", bg=COL_PANEL, fg=COL_VERDE,
+                                font=("Segoe UI", 10, "bold"), anchor="w",
+                                wraplength=320, justify="left")
+        self.l_sotto.pack(fill="x", pady=(1, 0))
+
+        self.mano = tk.Canvas(corpo, width=320, height=84, bg=COL_PANEL,
+                              highlightthickness=0)
+        self.mano.pack(pady=(8, 4))
+
+        self.l_perche = tk.Label(corpo, text="", bg=COL_PANEL, fg=COL_MUTO,
+                                 font=("Segoe UI", 9), anchor="w", wraplength=320,
+                                 justify="left")
+        self.l_perche.pack(fill="x", pady=(0, 6))
+
+        riga = tk.Frame(corpo, bg=COL_PANEL)
+        riga.pack(fill="x")
+        self.l_p400 = self._cella(riga, "oro 400+")
+        self.l_p300 = self._cella(riga, "argento 300+")
+        self.l_punti = self._cella(riga, "punteggio")
+        self.l_mazzo = self._cella(riga, "mazzo")
+
+        tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(9, 5))
+        self.l_alt = tk.Label(corpo, text="", bg=COL_PANEL, fg="#a08a50",
+                              font=("Consolas", 8), anchor="w", justify="left")
+        self.l_alt.pack(fill="x")
+        self.l_avviso = tk.Label(corpo, text="", bg=COL_PANEL, fg=COL_ORO,
+                                 font=("Segoe UI", 8), anchor="w", wraplength=320,
+                                 justify="left")
+        self.l_avviso.pack(fill="x", pady=(4, 0))
+        self.l_storico = tk.Label(corpo, text="", bg=COL_PANEL, fg="#5a4a2a",
+                                  font=("Segoe UI", 8), anchor="w")
+        self.l_storico.pack(fill="x", pady=(4, 0))
+
+        self._rendi_trascinabile(self.root)
+        self.root.bind("<Escape>", lambda e: self._chiudi())
+        for k in "oO":
+            self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(400))
+        for k in "aA":
+            self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(300))
+        for k in "dD":
+            self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(0))
+        self.root.focus_force()
+        self._aggiorna()
+
+    def _cella(self, padre, etichetta):
+        f = tk.Frame(padre, bg=COL_PANEL)
+        f.pack(side="left", expand=True, fill="x")
+        v = tk.Label(f, text="—", bg=COL_PANEL, fg=COL_TXT, font=("Consolas", 14),
+                     anchor="w")
+        v.pack(fill="x")
+        tk.Label(f, text=etichetta, bg=COL_PANEL, fg="#5a4a2a", font=("Segoe UI", 7),
+                 anchor="w").pack(fill="x")
+        return v
+
+    def _set_target(self, t):
+        with self.stato.lock:
+            self.stato.target = t
+
+    def _posizione_salvata(self):
+        try:
+            with open(self.FILE_POS) as f:
+                x, y = json.load(f)
+            if mss:
+                with mss.mss() as sct:
+                    m = sct.monitors[0]
+                if (m["left"] - 100 <= x <= m["left"] + m["width"] - 100
+                        and m["top"] - 10 <= y <= m["top"] + m["height"] - 100):
+                    return f"+{int(x)}+{int(y)}"
+        except Exception:
+            pass
+        return "+40+40"
+
+    def _rendi_trascinabile(self, w):
+        w.bind("<Button-1>", self._premi, add="+")
+        w.bind("<B1-Motion>", self._trascina, add="+")
+        w.bind("<ButtonRelease-1>", self._rilascia, add="+")
+        for f in w.winfo_children():
+            self._rendi_trascinabile(f)
+
+    def _premi(self, e):
+        self._dx, self._dy = e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y()
+
+    def _trascina(self, e):
+        self.root.geometry("+%d+%d" % (e.x_root - self._dx, e.y_root - self._dy))
+
+    def _rilascia(self, _e):
+        try:
+            with open(self.FILE_POS, "w") as f:
+                json.dump([self.root.winfo_x(), self.root.winfo_y()], f)
+        except Exception:
+            pass
+
+    def _chiudi(self):
+        self.stato.attivo = False
+        self.root.destroy()
+
+    # ------------------------------------------------------------------
+    def _disegna_mano(self, slot, evidenzia, inferite):
+        c = self.mano
+        c.delete("all")
+        for i in range(5):
+            x0, y0, w, h = 4 + i * 63, 6, 52, 70
+            s = slot[i] if i < len(slot) else None
+            if isinstance(s, dict):
+                cid = E.cid(s["num"], s["col"])
+                evid = cid in evidenzia
+                c.create_rectangle(x0, y0, x0 + w, y0 + h, fill=COL_CARTE[s["col"]],
+                                   outline="#7CFC00" if evid else "#10202a",
+                                   width=4 if evid else 1)
+                c.create_text(x0 + w / 2, y0 + h / 2, text=str(s["num"]), fill="white",
+                              font=("Georgia", 26, "bold"))
+                if cid in inferite:
+                    c.create_text(x0 + w - 6, y0 + 8, text="?", fill="white",
+                                  font=("Segoe UI", 9, "bold"))
+                if evid:
+                    c.create_text(x0 + w / 2, y0 + h + 0, text="▲", fill="#7CFC00",
+                                  font=("Segoe UI", 8), anchor="n")
+            else:
+                c.create_rectangle(x0, y0, x0 + w, y0 + h, fill="#10201a",
+                                   outline="#2a4a3a", dash=(3, 3))
+                if s == "ignota":
+                    c.create_text(x0 + w / 2, y0 + h / 2, text="?", fill="#c03020",
+                                  font=("Segoe UI", 18, "bold"))
+
+    def _aggiorna(self):
+        with self.stato.lock:
+            dati, errore = self.stato.dati, self.stato.errore
+            fresco = time.time() - self.stato.ultimo_ok < 3.0
+            target = self.stato.target
+            storico = dict(self.stato.storico)
+        eff = target
+        if target == 0:
+            c = dati.get("consiglio") if isinstance(dati, dict) else None
+            eff = (c or {}).get("target_eff", 300) if isinstance(c, dict) else 300
+        testo = "PUNTA ALL'ORO" if target >= 400 else "PUNTA ALL'ARGENTO" if target == 300 else \
+            ("DINAMICO → ORO" if eff >= 400 else "DINAMICO → ARGENTO")
+        self.l_target.config(text=testo, fg=COL_ORO if eff >= 400 else COL_ARG)
+        self.l_storico.config(
+            text=f"Storico:  oro {storico['oro']}  ·  argento {storico['argento']}  ·  "
+                 f"bronzo {storico['bronzo']}")
+
+        if dati is None or not fresco:
+            self.l_titolo.config(text="In attesa…", fg=COL_MUTO)
+            self.l_sotto.config(text="")
+            self.l_perche.config(text=errore or "Apri il Gioco di carte Okey nel gioco.")
+            self.l_alt.config(text="")
+            self.l_avviso.config(text="")
+            for l in (self.l_p400, self.l_p300, self.l_punti, self.l_mazzo):
+                l.config(text="—")
+            self._disegna_mano([None] * 5, set(), set())
+        else:
+            self._mostra(dati)
+        if self.stato.attivo:
+            self.root.after(250, self._aggiorna)
+
+    def _mostra(self, d):
+        fase, cons = d["fase"], d["consiglio"]
+        evid = set(cons["mossa"]["cards"]) if cons else set()
+        self._disegna_mano(d["slot"], evid, set(d["inferite"]))
+        self.l_punti.config(text=str(d["punti"]))
+        self.l_mazzo.config(text="—" if d["mazzo"] is None else str(d["mazzo"]))
+        avvisi = []
+        if any(s == "ignota" for s in d["slot"]):
+            avvisi.append("⚠️ una carta non è leggibile (vedi log)")
+        if d["inferite"]:
+            avvisi.append("❓ carta riconosciuta per deduzione (5/8 mai visti): "
+                          + ", ".join(E.cname(c) for c in d["inferite"]))
+        if d["mancanti"] > 0:
+            avvisi.append(f"⚠️ {d['mancanti']} carte pescate non viste: mazzo stimato")
+        elif d["mancanti"] < 0:
+            avvisi.append("⚠️ più carte viste di quelle pescate: lettura incoerente")
+
+        if fase == "pesca":
+            n = d["da_pescare"]
+            self.l_titolo.config(text=f"Pesca {n} cart{'a' if n == 1 else 'e'}", fg=COL_ORO)
+            self.l_sotto.config(text="clicca il mazzo nel gioco", fg=COL_MUTO)
+            self.l_perche.config(text="")
+            self.l_alt.config(text="")
+            for l in (self.l_p400, self.l_p300):
+                l.config(text="—")
+        elif fase == "fine":
+            col = COL_ORO if d["punti"] >= 400 else COL_ARG if d["punti"] >= 300 else COL_MUTO
+            self.l_titolo.config(text=f"Finita: {d['esito']}", fg=col)
+            self.l_sotto.config(text="ritira la ricompensa", fg=COL_VERDE)
+            self.l_perche.config(text="Mazzo finito e nessuna combinazione possibile.")
+            self.l_alt.config(text="")
+            for l in (self.l_p400, self.l_p300):
+                l.config(text="—")
+        elif cons is None:
+            self.l_titolo.config(text="Calcolo…", fg=COL_MUTO)
+            self.l_sotto.config(text="")
+            self.l_perche.config(text="")
+        else:
+            m = cons["mossa"]
+            self.l_titolo.config(text=cons["titolo"], fg=COL_VERDE if m["type"] == "play"
+                                 else COL_ORO)
+            self.l_sotto.config(text=("Gioca la combinazione" if m["type"] == "play"
+                                      else "Scarta questa carta (tasto destro)"),
+                                fg=COL_VERDE)
+            self.l_perche.config(text=cons["perche"])
+            self.l_p400.config(text=f"{cons['p400'] * 100:.1f}%".replace(".0%", "%"),
+                               fg=COL_ORO if cons["p400"] > 0 else COL_TXT)
+            self.l_p300.config(text=f"{cons['p300'] * 100:.1f}%".replace(".0%", "%"),
+                               fg=COL_ARG if cons["p300"] > 0 else COL_TXT)
+            righe = [f"{a['nome']:<22} {('+%d' % a['pts']) if a['pts'] else '—':>4}  "
+                     f"{a['p400'] * 100:5.1f}%  {a['p300'] * 100:5.1f}%"
+                     for a in cons["alternative"]]
+            self.l_alt.config(text=("alternative            pt     oro    arg\n"
+                                    + "\n".join(righe)) if righe else "")
+            if cons["avviso"]:
+                avvisi.insert(0, cons["avviso"])
+        self.l_avviso.config(text="\n".join(avvisi))
+
+    def avvia(self):
+        self.root.mainloop()
+
+
+def main():
+    immagine = None
+    if "--immagine" in sys.argv:
+        immagine = sys.argv[sys.argv.index("--immagine") + 1]
+    if mss is None and immagine is None:
+        raise SystemExit("Manca mss. Installa con:  pip install mss")
+    stato = Stato()
+    if "--target" in sys.argv:
+        stato.target = {"oro": 400, "argento": 300, "dinamico": 0}.get(
+            sys.argv[sys.argv.index("--target") + 1], 300)
+    th = threading.Thread(target=ciclo_cattura, args=(stato, immagine), daemon=True)
+    th.start()
+    Finestra(stato).avvia()
+    stato.attivo = False
+
+
+if __name__ == "__main__":
+    main()
