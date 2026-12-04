@@ -1,16 +1,17 @@
 """
-Metin2 Suite — Okey · Yutnori · Pesca · Timer dungeon.  Creato da xTheCrow.
+Metin2 Suite — Okey · Yutnori · Pesca · Alerts · Timer dungeon.  Creato da xTheCrow.
 
-Una sola finestra con quattro schede:
+Una sola finestra con cinque schede:
   Timer    un timer per ogni personaggio e per ogni colonna (Nemere, Razador, Meley e tutte
            quelle che aggiungi tu con il nome che vuoi). Chiudendo la finestra il programma
            resta attivo vicino all'orologio e continua a contare.
   Okey     overlay che legge lo schermo e consiglia la mossa (priorita' argento/oro/dinamico)
   Yutnori  overlay che legge lo schermo e consiglia il tiro
-  Pesca    consigliere per il Puzzle Pesca (inserimento manuale del pezzo)
+  Pesca    overlay che legge lo schermo e consiglia pesca/Deluxe e dove piazzare il pezzo
+  Alerts   il sito metin2alerts.com in una finestra dedicata (wiki bauli, mostri, NPC, mappe)
 
 Gli helper si avviano dalla loro scheda e girano in un processo a parte: non inviano mai
-input al client, leggono solo lo schermo (il Pesca e' manuale e non legge niente).
+input al client, leggono solo lo schermo (Alerts e Timer non leggono niente).
 Per chiudere davvero tutto: icona vicino all'orologio -> Esci.
 """
 import json
@@ -49,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.2.1"
+VERSIONE = "1.3.0"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -465,7 +466,7 @@ class App:
         return b
 
     # -- guscio con le schede ---------------------------------------------------
-    PAGINE = ("Timer", "Okey", "Yutnori", "Pesca")
+    PAGINE = ("Timer", "Okey", "Yutnori", "Pesca", "Alerts")
 
     def _shell(self):
         k = self.k
@@ -489,7 +490,7 @@ class App:
         self.corpo = tk.Frame(self.root, bg=BG)
         self.corpo.pack(fill="both", expand=True)
         self.pag = {n: tk.Frame(self.corpo, bg=BG) for n in self.PAGINE}
-        for n in ("Okey", "Yutnori", "Pesca"):
+        for n in ("Okey", "Yutnori", "Pesca", "Alerts"):
             self._pagina_helper(n)
         self.vai(self.pagina)
 
@@ -923,10 +924,17 @@ class App:
                    "A griglia ferma ti dice se pescare dal baule normale o usare un Deluxe; col pezzo in mano "
                    "dove piazzarlo (celle verdi) o se scartarlo.",
                    "Calcolo esatto: massimizza la probabilità di chiudere la griglia entro 10 mosse (baule L).",
-                   "[Aggiornamento di prova 1.2.1] Se leggi questa riga, il tasto Update ha funzionato.",
                    "Non invia mai input al gioco. Senza lettura automatica c'è la modalità manuale (casella nell'overlay).",
                    "❓ Da verificare dal vivo: la lettura del pezzo mentre lo trascini, se la «Quantità» conta già il "
                    "pezzo in mano (casella nell'overlay) e quanti Deluxe hai (+/− nell'overlay se ne hai più di uno)."]),
+        "Alerts": dict(
+            titolo="METIN2 ALERTS",
+            sotto="Il sito metin2alerts.com dentro la suite",
+            punti=["«Avvia» apre il sito in una finestra dedicata (Edge WebView2 su Windows, già presente in Windows 10/11).",
+                   "Accessi, cookie e preferiti restano salvati: la volta dopo ritrovi tutto.",
+                   "Wiki del sito: bauli e drop, mostri, NPC, mappe.",
+                   "È il sito vero, sempre aggiornato dal suo autore; la suite non ne copia i contenuti.",
+                   "Se manca la libreria pywebview (esegui installa.bat) il sito si apre nel browser predefinito."]),
     }
     STAT_OKEY = [("Priorità oro", "8,8%", "53,5%", "46,5%"),
                  ("Priorità argento", "6,7%", "72,0%", "28,0%"),
@@ -1292,7 +1300,7 @@ class App:
         dr.line((32, 32, 32, 14), fill=(240, 208, 128, 255), width=4)
         dr.line((32, 32, 46, 38), fill=(240, 208, 128, 255), width=4)
         voci = [pystray.MenuItem("Apri", lambda *_: self.root.after(0, self.mostra), default=True)]
-        for n in ("Okey", "Yutnori", "Pesca"):
+        for n in ("Okey", "Yutnori", "Pesca", "Alerts"):
             voci.append(pystray.MenuItem(
                 lambda item, n=n: ("Ferma " if self._helper_attivo(n) else "Avvia ") + n,
                 lambda *_, n=n: self.root.after(0, lambda: self.toggla_helper(n))))

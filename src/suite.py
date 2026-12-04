@@ -4,14 +4,14 @@ Metin2 Suite — punto di ingresso.  Creato da xTheCrow.
   python suite.py                 apre la finestra (Timer + schede degli helper)
   python suite.py --nascosto      parte direttamente nell'icona vicino all'orologio
   python suite.py --dopo-aggiornamento   (usato dal pulsante Update per riavviarsi)
-  python suite.py --helper okey|yutnori|pesca   (usato internamente dalle schede)
+  python suite.py --helper okey|yutnori|pesca|alerts   (usato internamente dalle schede)
 """
 import os
 import sys
 
 QUI = os.path.dirname(os.path.abspath(__file__))
-CARTELLE = {"okey": "okey", "yutnori": "yutnori", "pesca": "pesca"}
-MODULI = {"okey": "okey_overlay", "yutnori": "yutnori_overlay", "pesca": "pesca_helper"}
+CARTELLE = {"okey": "okey", "yutnori": "yutnori", "pesca": "pesca", "alerts": "alerts"}
+MODULI = {"okey": "okey_overlay", "yutnori": "yutnori_overlay", "pesca": "pesca_helper", "alerts": "alerts_web"}
 
 
 def _dati():

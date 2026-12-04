@@ -25,6 +25,7 @@ SCHEDE
   Yutnori  overlay sul gioco. Tasti: S sovrapposte · T tabella · D diagnostica · Esc.
   Pesca    consigliere per il Puzzle Pesca: legge lo schermo e ti dice se pescare normale o
            usare un Deluxe, dove piazzare il pezzo o se scartarlo (baule L entro 10 mosse).
+  Alerts   il sito metin2alerts.com in una finestra dedicata (serve pywebview: installa.bat)
 
   Gli helper si avviano/fermano dalla loro scheda (o dal menu dell'icona vicino
   all'orologio). Okey e Yutnori leggono SOLO lo schermo: non cliccano, non scrivono,
