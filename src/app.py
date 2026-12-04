@@ -49,7 +49,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.2.0"
+VERSIONE = "1.2.1"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -923,6 +923,7 @@ class App:
                    "A griglia ferma ti dice se pescare dal baule normale o usare un Deluxe; col pezzo in mano "
                    "dove piazzarlo (celle verdi) o se scartarlo.",
                    "Calcolo esatto: massimizza la probabilità di chiudere la griglia entro 10 mosse (baule L).",
+                   "[Aggiornamento di prova 1.2.1] Se leggi questa riga, il tasto Update ha funzionato.",
                    "Non invia mai input al gioco. Senza lettura automatica c'è la modalità manuale (casella nell'overlay).",
                    "❓ Da verificare dal vivo: la lettura del pezzo mentre lo trascini, se la «Quantità» conta già il "
                    "pezzo in mano (casella nell'overlay) e quanti Deluxe hai (+/− nell'overlay se ne hai più di uno)."]),

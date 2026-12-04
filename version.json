@@ -1,11 +1,9 @@
 {
-  "versione": "1.2.0",
+  "versione": "1.2.1",
   "zip": "metin2_suite_update.zip",
-  "sha256": "0cee695b9f7154b13a681e04161c0f4c96ecfa8cccb2d78e19308911244106a2",
+  "sha256": "a460b281d1ca4b65e7e74bec91fd19ecaabb6050f0f5406f0de8ad3315bc0203",
   "novita": [
-    "Pesca: lettura automatica dello schermo (griglia, pezzo in mano, Deluxe, mosse)",
-    "Pesca: motore esatto con Deluxe, forma dell'angolo corretta",
-    "Pesca: strumento diagnostico pesca/diagnostica.py"
+    "Aggiornamento di prova: nuova riga nella scheda Pesca per verificare il tasto Update"
   ],
   "richiede_installa": false
 }
