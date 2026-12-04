@@ -1,7 +1,7 @@
 """
 Metin2 Suite — Okey · Yutnori · Pesca · Alerts · Timer dungeon.  Creato da xTheCrow.
 
-Una sola finestra con cinque schede:
+Una sola finestra con quattro schede (Pesca e' nascosta per ora):
   Timer    un timer per ogni personaggio e per ogni colonna (Nemere, Razador, Meley e tutte
            quelle che aggiungi tu con il nome che vuoi). Chiudendo la finestra il programma
            resta attivo vicino all'orologio e continua a contare.
@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.3.0"
+VERSIONE = "1.3.1"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -466,7 +466,7 @@ class App:
         return b
 
     # -- guscio con le schede ---------------------------------------------------
-    PAGINE = ("Timer", "Okey", "Yutnori", "Pesca", "Alerts")
+    PAGINE = ("Timer", "Okey", "Yutnori", "Alerts")        # "Pesca" nascosta (lettura OCR da rifare)
 
     def _shell(self):
         k = self.k
@@ -490,7 +490,7 @@ class App:
         self.corpo = tk.Frame(self.root, bg=BG)
         self.corpo.pack(fill="both", expand=True)
         self.pag = {n: tk.Frame(self.corpo, bg=BG) for n in self.PAGINE}
-        for n in ("Okey", "Yutnori", "Pesca", "Alerts"):
+        for n in ("Okey", "Yutnori", "Alerts"):
             self._pagina_helper(n)
         self.vai(self.pagina)
 
@@ -1300,7 +1300,7 @@ class App:
         dr.line((32, 32, 32, 14), fill=(240, 208, 128, 255), width=4)
         dr.line((32, 32, 46, 38), fill=(240, 208, 128, 255), width=4)
         voci = [pystray.MenuItem("Apri", lambda *_: self.root.after(0, self.mostra), default=True)]
-        for n in ("Okey", "Yutnori", "Pesca", "Alerts"):
+        for n in ("Okey", "Yutnori", "Alerts"):
             voci.append(pystray.MenuItem(
                 lambda item, n=n: ("Ferma " if self._helper_attivo(n) else "Avvia ") + n,
                 lambda *_, n=n: self.root.after(0, lambda: self.toggla_helper(n))))
