@@ -1,9 +1,9 @@
 {
-  "versione": "1.3.4",
+  "versione": "1.3.5",
   "zip": "metin2_suite_update.zip",
-  "sha256": "7f22c8fff6d36879ea7413f4ac84019ca865024832c0f28fe5d50143efd43509",
+  "sha256": "e31c4333f1c9c6396375b457c20b479e54d3889403fd3ca08358113adee21c7d",
   "novita": [
-    "Okey: auto-correzione delle letture incoerenti (carte fantasma nel conto del mazzo)"
+    "Okey: ripristinata la cattura di prima della 1.3.3 (la versione 'leggera' peggiorava le prestazioni); mantenuta l'auto-correzione delle letture incoerenti"
   ],
   "richiede_installa": false
 }
