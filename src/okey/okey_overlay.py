@@ -34,7 +34,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATI = os.environ.get("M2S_DATA", BASE)
 CARTELLA_LOG = os.path.join(DATI, "log")
 os.makedirs(CARTELLA_LOG, exist_ok=True)
-SOGLIA_DINAMICO = 0.30      # modalita' dinamica: punta all'oro se P(oro) della miglior mossa supera il 30%
+SOGLIA_DINAMICO = 0.20      # modalita' dinamica: punta all'oro se P(oro) della miglior mossa supera il 20%
 _avvio = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 FILE_LOG = os.path.join(CARTELLA_LOG, f"okey_{_avvio}.log")
 _lock_log = threading.Lock()
@@ -72,7 +72,7 @@ class Stato:
         self.errore = None
         self.ultimo_ok = 0.0
         self.dati = None          # dict per l'interfaccia
-        self.target = 300         # 300 = argento, 400 = oro, 0 = dinamico (oro se P(oro) > 30%, altrimenti argento)
+        self.target = 300         # 300 = argento, 400 = oro, 0 = dinamico (oro se P(oro) > 20%, altrimenti argento)
         self.versione_target = 0
         self.storico = {"oro": 0, "argento": 0, "bronzo": 0}
 

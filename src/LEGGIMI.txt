@@ -20,7 +20,7 @@ SCHEDE
            - chiudendo la finestra il programma resta vicino all'orologio e continua
              a contare; clic destro sull'icona -> Esci
   Okey     overlay sul gioco. Priorita': Argento / Oro / Dinamico (oro se la miglior
-           mossa ha > 30% di probabilita' di 400+, altrimenti argento).
+           mossa ha > 20% di probabilita' di 400+, altrimenti argento).
            Nell'overlay: O oro · A argento · D dinamico · Esc chiude.
   Yutnori  overlay sul gioco. Tasti: S sovrapposte · T tabella · D diagnostica · Esc.
   Pesca    consigliere per il Puzzle Pesca: legge lo schermo e ti dice se pescare normale o
@@ -66,11 +66,11 @@ PESCA — COME FUNZIONA E COSA E' VERIFICATO
   Modalita' manuale (senza leggere lo schermo): tolta la spunta «Lettura automatica» scegli tu il
   pezzo e le celle; oppure avvia con  python pesca\pesca_helper.py --manuale
 
-OKEY — STATISTICHE SIMULATE (600 partite intere per modalita', stessi mazzi)
-  Priorita' oro      oro 8,8%   argento o meglio 53,5%   bronzo 46,5%
-  Priorita' argento  oro 6,7%   argento o meglio 72,0%   bronzo 28,0%
-  Dinamico (>30%)    oro 6,5%   argento o meglio 72,0%   bronzo 28,0%
-  Margine d'errore 2-4 punti. Simulazioni col mazzo noto: nel gioco reale possono differire.
+OKEY — STATISTICHE SIMULATE (350 partite intere per modalita', stessi mazzi)
+  Priorita' oro      oro 8,6%   argento o meglio 54,3%   bronzo 45,7%
+  Priorita' argento  oro 5,7%   argento o meglio 69,7%   bronzo 30,3%
+  Dinamico (>20%)    oro 6,3%   argento o meglio 69,7%   bronzo 30,3%
+  Margine d'errore circa 1-3 punti. Simulazioni col mazzo noto: nel gioco reale possono differire.
 
 NON VERIFICATO SU WINDOWS
   Icona nel tray, suono, avvio con Windows e avvio degli helper come processi separati sono

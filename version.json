@@ -1,9 +1,9 @@
 {
-  "versione": "1.3.1",
+  "versione": "1.3.2",
   "zip": "metin2_suite_update.zip",
-  "sha256": "3a994bb24129e3a55ad9cfd7cf05a7d5b71c05b2cf2cc8d46cae0f167f783a94",
+  "sha256": "294a07c0a6c5476c5dc130f980e1f52d853591674a869934f1dd9c5edfeb6f7a",
   "novita": [
-    "Scheda Pesca nascosta (la lettura automatica verrà rifatta)"
+    "Okey dinamico: soglia oro portata dal 30% al 20% (simulazione su 350 partite)"
   ],
   "richiede_installa": false
 }

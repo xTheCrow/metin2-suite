@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.3.1"
+VERSIONE = "1.3.2"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -936,9 +936,9 @@ class App:
                    "È il sito vero, sempre aggiornato dal suo autore; la suite non ne copia i contenuti.",
                    "Se manca la libreria pywebview (esegui installa.bat) il sito si apre nel browser predefinito."]),
     }
-    STAT_OKEY = [("Priorità oro", "8,8%", "53,5%", "46,5%"),
-                 ("Priorità argento", "6,7%", "72,0%", "28,0%"),
-                 ("Dinamico (oro se > 30%)", "6,5%", "72,0%", "28,0%")]
+    STAT_OKEY = [("Priorità oro", "8,6%", "54,3%", "45,7%"),
+                 ("Priorità argento", "5,7%", "69,7%", "30,3%"),
+                 ("Dinamico (oro se > 20%)", "6,3%", "69,7%", "30,3%")]
 
     def _pagina_helper(self, nome):
         k, p, info = self.k, self.pag[nome], self.INFO_HELPER[nome]
@@ -992,12 +992,12 @@ class App:
             c.pack(side="left", padx=(0, int(8 * k)))
             c.bind("<Button-1>", lambda _e, v=val: self._okey_target(v))
             self.okey_chip[val] = c
-        tk.Label(p, text="Dinamico: punta all'oro se la miglior mossa ha più del 30% di probabilità di 400+, "
+        tk.Label(p, text="Dinamico: punta all'oro se la miglior mossa ha più del 20% di probabilità di 400+, "
                          "altrimenti all'argento. Si cambia anche nell'overlay con i tasti O / A / D.",
                  bg=BG, fg=MUTED, font=self.f_small, wraplength=int(900 * k), justify="left").pack(
             anchor="w", padx=px, pady=(int(8 * k), 0))
         # statistiche simulate
-        tk.Label(p, text="STATISTICHE SIMULATE  ·  600 PARTITE INTERE PER MODALITÀ, STESSI MAZZI",
+        tk.Label(p, text="STATISTICHE SIMULATE  ·  350 PARTITE INTERE PER MODALITÀ, STESSI MAZZI",
                  bg=BG, fg=DIM, font=self.f_cap).pack(anchor="w", padx=px, pady=(int(18 * k), int(6 * k)))
         tab = tk.Frame(p, bg=SURF, highlightthickness=1, highlightbackground=LINE)
         tab.pack(anchor="w", padx=px)
@@ -1009,7 +1009,7 @@ class App:
             for c, t in enumerate(riga_s):
                 tk.Label(tab, text=t, bg=SURF, fg=TXT if c else ACC, font=self.f_ui_b if c == 2 else self.f_ui,
                          anchor="w", padx=int(14 * k), pady=int(4 * k)).grid(row=r, column=c, sticky="w")
-        tk.Label(p, text="Margine d'errore ±2–4 punti percentuali. L'oro è raro in tutte le modalità; "
+        tk.Label(p, text="Margine d'errore circa ±1–3 punti percentuali. L'oro è raro in tutte le modalità; "
                          "puntare all'oro fa perdere circa 18 punti di argento. Il dinamico coincide quasi "
                          "sempre con l'argento. Simulazioni col mazzo noto: nel gioco reale i valori possono "
                          "differire.", bg=BG, fg=DIM, font=self.f_small, wraplength=int(900 * k),
