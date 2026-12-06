@@ -155,7 +155,64 @@ def _salva_storico(s):
         pass
 
 
+class Acquisitore:
+    """Cattura il minimo indispensabile: finche' la finestra Okey e' trovata legge solo un piccolo
+    rettangolo attorno ad essa; se la perde cerca su un monitor alla volta (non su tutti insieme)."""
+    SX, SU, DX, GIU = 200, 260, 320, 70          # margini attorno all'ancora "Punti"
+
+    def __init__(self, sct):
+        self.sct = sct
+        self.monitor = list(sct.monitors[1:]) or [sct.monitors[0]]
+        self.i = 0
+        self.roi = None                           # (monitor, left, top, width, height) in coordinate globali
+
+    def frame(self):
+        """(immagine BGR, True se e' il rettangolo ridotto)"""
+        if self.roi:
+            _, l, t, w, h = self.roi
+            return self._prendi({"left": l, "top": t, "width": w, "height": h}), True
+        m = self.monitor[self.i % len(self.monitor)]
+        self.i += 1
+        self._mon = m
+        return self._prendi(m), False
+
+    def _prendi(self, area):
+        return cv2.cvtColor(np.array(self.sct.grab(area)), cv2.COLOR_BGRA2BGR)
+
+    def blocca(self, origine):
+        """Trovata la finestra a pieno monitor: da ora si cattura solo attorno ad essa.
+        Restituisce la posizione dell'ancora dentro al rettangolo."""
+        m, (px, py) = self._mon, origine
+        l = max(m["left"], m["left"] + px - self.SX)
+        t = max(m["top"], m["top"] + py - self.SU)
+        r = min(m["left"] + m["width"], m["left"] + px + self.DX)
+        b = min(m["top"] + m["height"], m["top"] + py + self.GIU)
+        self.roi = (m, l, t, r - l, b - t)
+        return m["left"] + px - l, m["top"] + py - t
+
+    def sblocca(self):
+        if self.roi:
+            self.i = self.monitor.index(self.roi[0]) if self.roi[0] in self.monitor else 0
+        self.roi = None
+
+
+def _abbassa_priorita():
+    """Il consigliere gira in secondo piano: priorita' bassa e un solo thread per OpenCV, cosi' i client
+    di Metin2 non rallentano."""
+    try:
+        cv2.setNumThreads(1)
+        if sys.platform == "win32":
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x00004000)       # BELOW_NORMAL_PRIORITY_CLASS
+        else:
+            os.nice(5)
+    except Exception:
+        pass
+
+
 def ciclo_cattura(stato: Stato, immagine=None):
+    _abbassa_priorita()
     visione = Visione()
     partita = Partita()
     stato.storico = _carica_storico()
@@ -173,18 +230,25 @@ def ciclo_cattura(stato: Stato, immagine=None):
         cache.update(chiave=chiave, target=target, consiglio=c, calcolo=False)
 
     sct = mss.mss() if (mss and immagine is None) else None
-    monitor = sct.monitors[0] if sct else None
-    log(f"AVVIO  sorgente={'immagine ' + immagine if immagine else monitor}  "
+    acq = Acquisitore(sct) if sct else None
+    log(f"AVVIO  sorgente={'immagine ' + immagine if immagine else acq.monitor}  "
         f"log={os.path.basename(FILE_LOG)}")
     try:
         while stato.attivo:
             t0 = time.time()
             try:
+                in_roi = False
                 if immagine:
                     schermo = cv2.imread(immagine)
                 else:
-                    schermo = cv2.cvtColor(np.array(sct.grab(monitor)), cv2.COLOR_BGRA2BGR)
+                    schermo, in_roi = acq.frame()
                 lettura = visione.leggi(schermo)
+                if acq:
+                    if lettura is not None and not in_roi:
+                        visione.ultima = acq.blocca(lettura["origine"])     # da ora solo il rettangolo ridotto
+                    elif lettura is None and in_roi:
+                        acq.sblocca()
+                        visione.ultima = None
                 if lettura is None:
                     if not mancante:
                         log(f"FINESTRA NON TROVATA  confidenza_max="
@@ -251,7 +315,8 @@ def ciclo_cattura(stato: Stato, immagine=None):
                 log(f"ERRORE ciclo: {e!r}")
                 with stato.lock:
                     stato.errore = f"Errore: {e}"
-            time.sleep(max(0.0, 1.0 / FPS - (time.time() - t0)))
+            ritmo = FPS if (acq is None or acq.roi) else 2          # a finestra persa cerco piano
+            time.sleep(max(0.0, 1.0 / ritmo - (time.time() - t0)))
     finally:
         if sct:
             sct.close()

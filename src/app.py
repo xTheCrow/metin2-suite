@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.3.2"
+VERSIONE = "1.3.3"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},

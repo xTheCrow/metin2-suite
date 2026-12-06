@@ -1,9 +1,9 @@
 {
-  "versione": "1.3.2",
+  "versione": "1.3.3",
   "zip": "metin2_suite_update.zip",
-  "sha256": "294a07c0a6c5476c5dc130f980e1f52d853591674a869934f1dd9c5edfeb6f7a",
+  "sha256": "ccd55e00d05d7330951d9be9064dae4658fcbc21df9c2428a57824669ce82da8",
   "novita": [
-    "Okey dinamico: soglia oro portata dal 30% al 20% (simulazione su 350 partite)"
+    "Okey più leggero: cattura solo la zona della finestra (non tutti i monitor), priorità bassa, un solo thread"
   ],
   "richiede_installa": false
 }

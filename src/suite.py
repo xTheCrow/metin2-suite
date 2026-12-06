@@ -23,6 +23,8 @@ def _dati():
 
 
 def avvia_helper(nome):
+    for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ.setdefault(v, "1")          # niente thread numpy in piu': gli helper non devono pesare sul PC
     dati = _dati()
     # senza console (pythonw / exe senza finestra) sys.stdout e' None: i print() andrebbero in errore
     try:
