@@ -260,6 +260,8 @@ def ciclo_cattura(stato: Stato, immagine=None):
                     mancante = False
                     prima = (partita.mano[:], partita.mazzo_x, partita.punti)
                     cambiato = partita.aggiorna(lettura)
+                    while partita.rettifiche:
+                        log("RETTIFICA " + partita.rettifiche.pop(0))
                     if any(s == "ignota" for s in lettura["mano"]) and \
                             time.time() - ultimo_snapshot > 5:
                         ultimo_snapshot = time.time()

@@ -1,9 +1,9 @@
 {
-  "versione": "1.3.3",
+  "versione": "1.3.4",
   "zip": "metin2_suite_update.zip",
-  "sha256": "ccd55e00d05d7330951d9be9064dae4658fcbc21df9c2428a57824669ce82da8",
+  "sha256": "7f22c8fff6d36879ea7413f4ac84019ca865024832c0f28fe5d50143efd43509",
   "novita": [
-    "Okey più leggero: cattura solo la zona della finestra (non tutti i monitor), priorità bassa, un solo thread"
+    "Okey: auto-correzione delle letture incoerenti (carte fantasma nel conto del mazzo)"
   ],
   "richiede_installa": false
 }

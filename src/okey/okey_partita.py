@@ -28,6 +28,9 @@ class Partita:
         self.n_punti = 0
         self.dubbio = ""         # motivo di un'eventuale incertezza
         self.iniziata = False
+        self.permanenza = {}     # id carta -> frame confermati passati in mano
+        self.sospette = set()    # carte lette per deduzione (5/8): le piu' a rischio di errore
+        self.rettifiche = []     # messaggi su carte "fantasma" tolte dal conto (li legge l'overlay per il log)
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -69,6 +72,10 @@ class Partita:
         if self.n_cand < self.CONFERME:
             return False
 
+        for c in ids:                                  # quanto a lungo ogni carta e' rimasta in mano
+            self.permanenza[c] = self.permanenza.get(c, 0) + 1
+        self.sospette |= inf
+
         cambiato = False
         if punti is not None and self.n_punti >= self.CONFERME:
             if punti % 10 == 0 and punti != self.punti and (
@@ -93,7 +100,25 @@ class Partita:
             self.inferite = inf
             self.iniziata = self.iniziata or bool(ids)
             cambiato = True
+        if self._riconcilia():
+            cambiato = True
         return cambiato
+
+    def _riconcilia(self):
+        """Se risultano piu' carte viste di quelle pescate (contatore X del gioco), alcune "carte uscite" sono
+        fantasmi: letture sbagliate rimaste nel conto (tipicamente cifre 5/8 dedotte male, o una carta
+        letta storta per un frame). Tolgo le piu' sospette: prima quelle lette per deduzione, poi quelle
+        rimaste in mano per meno tempo."""
+        eccesso = -self.mancanti
+        if eccesso <= 0 or not self.usate:
+            return False
+        ordine = sorted(self.usate, key=lambda c: (c not in self.sospette, self.permanenza.get(c, 0), c))
+        tolte = ordine[:min(eccesso, len(ordine))]
+        for c in tolte:
+            self.usate.discard(c)
+        self.rettifiche.append(f"letture incoerenti: tolte dal conto {[E.cname(c) for c in tolte]} "
+                               f"(eccesso {eccesso}, X={self.mazzo_x}, mano={len(self.mano)})")
+        return True
 
     # ------------------------------------------------------------------
     @property
