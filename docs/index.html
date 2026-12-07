@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metin2 Suite</title>
+<meta name="theme-color" content="#f07a1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body>
+<header class="barra">
+  <div class="logo"><span class="logo-pt"></span>Metin2 Suite <small id="versione"></small></div>
+  <nav class="schede" id="schede" role="tablist">
+    <button role="tab" data-scheda="timer" class="attiva">Timer</button>
+    <button role="tab" data-scheda="okey">Okey</button>
+    <button role="tab" data-scheda="yutnori">Yutnori</button>
+  </nav>
+  <div class="barra-dx">
+    <select id="tema" title="Tema"></select>
+    <button id="btn-impostazioni" class="chip" title="Impostazioni e dati">⚙</button>
+  </div>
+</header>
+
+<main>
+  <section id="scheda-timer" class="scheda attiva">
+    <div class="banner" id="banner">
+      <div><div class="banner-et">PROSSIMO</div><div id="nx-nome" class="banner-nome">Nessun timer attivo</div></div>
+      <div id="nx-tempo" class="banner-tempo">—</div>
+    </div>
+    <div id="tabella" class="tabella"></div>
+    <div class="azioni-fondo">
+      <button class="chip" id="btn-aggiungi-pg">+ Personaggio</button>
+      <button class="chip" id="btn-aggiungi-col">+ Colonna timer</button>
+      <span class="spacer"></span>
+      <label class="opz">Preavviso <input type="number" id="pre" min="0" max="120" value="0"> min</label>
+      <label class="opz"><input type="checkbox" id="suono" checked> Suono</label>
+      <button class="chip" id="btn-notifiche">🔔 Abilita notifiche</button>
+    </div>
+    <p class="nota" id="nota-bg"></p>
+  </section>
+
+  <section id="scheda-okey" class="scheda"><div class="in-arrivo"><h2>Okey</h2><p>Lettura dello schermo e consigli sulla mossa: in arrivo nella prossima fase.</p></div></section>
+  <section id="scheda-yutnori" class="scheda"><div class="in-arrivo"><h2>Yutnori</h2><p>Lettura dello schermo e consigli: in arrivo in una fase successiva.</p></div></section>
+</main>
+
+<dialog id="dlg-imp">
+  <form method="dialog">
+    <h3>Dati e impostazioni</h3>
+    <p class="nota">I dati restano in questo browser. Per spostarli su un altro PC usa Esporta / Importa.</p>
+    <div class="riga-dlg"><button type="button" class="chip" id="btn-esporta">Esporta dati (.json)</button>
+      <label class="chip">Importa dati…<input type="file" id="file-imp" accept=".json,application/json" hidden></label></div>
+    <p class="nota">Puoi importare anche il file <code>metin2_suite.json</code> del programma Windows (cartella <code>%APPDATA%\Metin2Suite</code>): personaggi, colonne, durate e timer in corso vengono mantenuti.</p>
+    <div class="riga-dlg"><button type="button" class="chip pericolo" id="btn-azzera">Cancella tutti i dati</button></div>
+    <menu><button value="chiudi" class="chip primario">Chiudi</button></menu>
+  </form>
+</dialog>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
