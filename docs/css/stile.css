@@ -49,3 +49,19 @@ dialog{border:1px solid var(--LINE);border-radius:14px;background:var(--SURF);co
 dialog::backdrop{background:#0006}.riga-dlg{display:flex;gap:8px;margin:10px 0}menu{padding:0;text-align:right}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--TXT);color:var(--BG);padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw}
 code{background:var(--SURF2);padding:1px 5px;border-radius:4px}
+
+/* --- Okey --- */
+.okey-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.sep{width:1px;height:22px;background:var(--LINE)}
+.gruppo{display:flex;border:1px solid var(--LINE);border-radius:8px;overflow:hidden}.gruppo button{background:var(--SURF);border:0;padding:6px 12px;cursor:pointer;font-weight:600;color:var(--MUTED)}
+.gruppo button.attiva{background:var(--ACC);color:var(--ACC-T)}.stato-ok{font-size:12px;color:var(--MUTED)}.stato-ok.ok{color:var(--OK)}.stato-ok.no{color:var(--WARN)}
+.okey-corpo{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.pannello{background:#231808;color:#f0d080;border:1px solid #6b4c1a;border-radius:12px;padding:14px;width:360px;font-family:"Segoe UI",system-ui,sans-serif}
+.pn-testa{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:#8a7040;padding-bottom:8px;border-bottom:1px solid #6b4c1a;margin-bottom:9px}.pn-tgt{color:#f0c030}
+.pn-titolo{font-size:20px;font-weight:700;color:#f0c030}.pn-sotto{font-size:12px;font-weight:700;color:#5a9a35;min-height:16px}
+#ok-mano{display:block;margin:8px auto 4px;max-width:100%}.pn-perche{font-size:12px;color:#8a7040;min-height:32px;margin-bottom:6px}
+.pn-metriche{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pn-metriche b{display:block;font:16px Consolas,monospace;color:#f0d080}.pn-metriche small{color:#8a7040;font-size:10px}
+.pn-alt{font:11px Consolas,monospace;color:#a08a50;border-top:1px solid #6b4c1a;margin:9px 0 0;padding-top:6px;white-space:pre-wrap;min-height:14px}
+.pn-avviso{font-size:11px;color:#f0c030;margin-top:4px}.pn-storico{font-size:11px;color:#5a4a2a;margin-top:6px}
+.okey-lato{flex:1;min-width:260px;max-width:520px}.okey-lato h3{margin:0 0 6px}.okey-lato ol{padding-left:18px;margin:0 0 8px}
+#ok-anteprima{max-width:100%;border:1px solid var(--LINE);border-radius:6px;margin-top:8px;image-rendering:pixelated}
+details summary{cursor:pointer;color:var(--MUTED);font-weight:600}

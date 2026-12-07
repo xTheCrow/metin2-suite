@@ -1,5 +1,5 @@
 // Dati dell'app: stesso formato del programma Windows (metin2_suite.json) per poterli importare.
-export const VERSIONE = "2.0.0-alfa1";
+export const VERSIONE = "2.0.0-alfa2";
 const CHIAVE = "metin2suite.dati.v1";
 export const COLONNE_BASE = [{id: "nemere", nome: "Nemere"}, {id: "razador", nome: "Razador"}, {id: "meley", nome: "Meley"}];
 
@@ -13,7 +13,7 @@ export const TEMA_DEFAULT = "Perla & Arancio";
 
 export function predefiniti() {
   return {chars: [{id: 1, nome: "PG 1"}], cols: COLONNE_BASE.map(c => ({...c})), ncol: 1,
-          dur: Object.fromEntries(COLONNE_BASE.map(c => [c.id, 0])), end: {}, suono: true, pre: 0, nid: 2, tema: TEMA_DEFAULT};
+          dur: Object.fromEntries(COLONNE_BASE.map(c => [c.id, 0])), end: {}, suono: true, pre: 0, nid: 2, tema: TEMA_DEFAULT, okey_target: "argento", okey_soglia: 20};
 }
 
 export function normalizza(d) {
@@ -29,6 +29,8 @@ export function normalizza(d) {
   o.nid = Math.max(parseInt(o.nid) || 0, Math.max(...o.chars.map(c => c.id)) + 1);
   o.ncol = parseInt(o.ncol) || 1;
   if (!TEMI[o.tema]) o.tema = TEMA_DEFAULT;
+  if (!["oro", "argento", "dinamico"].includes(o.okey_target)) o.okey_target = "argento";
+  o.okey_soglia = Math.max(1, Math.min(99, parseInt(o.okey_soglia) || 20));
   return o;
 }
 

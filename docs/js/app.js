@@ -1,6 +1,7 @@
 import {VERSIONE, TEMI, carica, salva, azzera, normalizza} from "./dati.js";
 import {Timer, fmt} from "./timer.js";
 import {avviaOrologio} from "./orologio.js";
+import {avviaOkey} from "./okey/ui.js";
 
 const $ = s => document.querySelector(s);
 let dati = carica();
@@ -95,6 +96,9 @@ $("#file-imp").onchange = async e => {
   } catch { alert("File non valido."); }
 };
 $("#btn-azzera").onclick = () => { if (confirm("Cancellare TUTTI i dati salvati in questo browser?")) { azzera(); location.reload(); } };
+
+// --- okey ------------------------------------------------------------------
+window.okey = avviaOkey(dati, salvaTutto);
 
 // --- installazione come app (PWA) -----------------------------------------
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
