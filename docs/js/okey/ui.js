@@ -124,7 +124,7 @@ export function avviaOkey(dati, salvaTutto) {
     $("#ok-storico").textContent = `Storico:  oro ${storico.oro}  ·  argento ${storico.argento}  ·  bronzo ${storico.bronzo}`;
     const set = (id, t) => $(id).textContent = t;
     if (!d || !fresco) {
-      set("#ok-titolo", "In attesa…"); set("#ok-sotto", ""); set("#ok-perche", stream ? "Apri il Gioco di carte Okey nel gioco." : "Premi «Condividi la finestra del gioco».");
+      $("#ok-bronzo").hidden = true; set("#ok-titolo", "In attesa…"); set("#ok-sotto", ""); set("#ok-perche", stream ? "Apri il Gioco di carte Okey nel gioco." : "Premi «Condividi la finestra del gioco».");
       set("#ok-alt", ""); set("#ok-avviso", ""); for (const i of ["#ok-p400", "#ok-p300", "#ok-punti", "#ok-mazzo"]) set(i, "—");
       disegnaMano([null, null, null, null, null], new Set(), new Set()); return;
     }
@@ -139,6 +139,8 @@ export function avviaOkey(dati, salvaTutto) {
     if (d.mancanti > 0) av.push(`⚠️ ${d.mancanti} carte pescate non viste: mazzo stimato`);
     if (cons && cons.avviso) av.push(cons.avviso);
     set("#ok-avviso", av.join("\n")); $("#ok-avviso").style.whiteSpace = "pre-wrap";
+    const br = $("#ok-bronzo"), cons2 = d.fase === "consiglio" ? cons : null;
+    if (cons2 && cons2.p400 === 0 && cons2.p300 === 0) { br.hidden = false; br.textContent = "BRONZO ASSICURATO — termina partita" + (cons2.argAperto ? "  (0% nelle simulazioni)" : ""); } else br.hidden = true;
     const verde = "#5a9a35", oro = "#f0c030", muto = "#8a7040", sotto = $("#ok-sotto");
     if (d.fase === "pesca") { const n = d.daPescare; set("#ok-titolo", `Pesca ${n} cart${n === 1 ? "a" : "e"}`); set("#ok-sotto", "clicca il mazzo nel gioco"); sotto.style.color = muto; set("#ok-perche", ""); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
     else if (d.fase === "fine") { set("#ok-titolo", `Finita: ${d.esito}`); set("#ok-sotto", "ritira la ricompensa"); sotto.style.color = verde; set("#ok-perche", "Mazzo finito e nessuna combinazione possibile."); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }

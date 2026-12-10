@@ -129,7 +129,8 @@ def calcola_consiglio(p: Partita, target):
         "alternative": [{"nome": ("Gioca " if m["type"] == "play" else "Scarta ")
                                   + " ".join(E.cname(c) for c in m["cards"]), "pts": m["pts"], "p400": m["p400"],
                          "p300": m["p300"]} for m in ordinate[1:4]],
-        "p400": best["p400"], "p300": best["p300"], "oro_aperto": oro_aperto, "target_eff": target,
+        "p400": best["p400"], "p300": best["p300"], "oro_aperto": oro_aperto, "arg_aperto": arg_aperto,
+        "target_eff": target,
     }
 
 
@@ -293,6 +294,8 @@ class Finestra:
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
+        self.l_bronzo = tk.Label(corpo, text="", bg=COL_ROSSO, fg="white", font=("Segoe UI", 11, "bold"),
+                                 anchor="center", pady=4)           # visibile solo a bronzo certo
         self.l_titolo = tk.Label(corpo, text="In attesa…", bg=COL_PANEL, fg=COL_ORO,
                                  font=("Segoe UI", 17, "bold"), anchor="w")
         self.l_titolo.pack(fill="x")
@@ -459,6 +462,7 @@ class Finestra:
 
         self._aggiorna_marcatore(dati, fresco)
         if dati is None or not fresco:
+            self._banner_bronzo(None)
             self.l_titolo.config(text="In attesa…", fg=COL_MUTO)
             self.l_sotto.config(text="")
             self.l_perche.config(text=errore or "Apri il Gioco di carte Okey nel gioco.")
@@ -472,8 +476,19 @@ class Finestra:
         if self.stato.attivo:
             self.root.after(250, self._aggiorna)
 
+    def _banner_bronzo(self, cons):
+        """Oro e argento a 0%: il bronzo e' gia' deciso, inutile continuare."""
+        if cons and cons["p400"] == 0 and cons["p300"] == 0:
+            certo = not cons.get("arg_aperto", True)
+            self.l_bronzo.config(text="BRONZO ASSICURATO — termina partita" + ("" if certo else "  (0% nelle simulazioni)"))
+            if not self.l_bronzo.winfo_ismapped():
+                self.l_bronzo.pack(fill="x", pady=(0, 6), before=self.l_titolo)
+        elif self.l_bronzo.winfo_ismapped():
+            self.l_bronzo.pack_forget()
+
     def _mostra(self, d):
         fase, cons = d["fase"], d["consiglio"]
+        self._banner_bronzo(cons if fase == "consiglio" else None)
         evid = set(cons["mossa"]["cards"]) if cons else set()
         self._disegna_mano(d["slot"], evid, set(d["inferite"]))
         self.l_punti.config(text=str(d["punti"]))

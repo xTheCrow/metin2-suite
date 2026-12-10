@@ -1,10 +1,9 @@
 {
-  "versione": "1.4.0",
+  "versione": "1.4.1",
   "zip": "metin2_suite_update.zip",
-  "sha256": "4427c72b9a99523338977fab5f11366466457c9871bb965dae6fe8821427d4eb",
+  "sha256": "fc162e816e00f036db4a3d39a4e50da8b8cb6b12b5bb4be65f5736222cbc2aa8",
   "novita": [
-    "Okey: marcatore sullo schermo — un bordo verde (gioca) o rosso (scarta) sopra le carte da cliccare; tasto M per attivarlo/disattivarlo",
-    "Okey: il pannello indica il numero delle carte da cliccare (da sinistra)"
+    "Okey: banner «BRONZO ASSICURATO — termina partita» quando oro e argento sono allo 0%"
   ],
   "richiede_installa": false
 }

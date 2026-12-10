@@ -27,6 +27,6 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
   return {
     mossa: best, titolo: etich(best), perche, avviso,
     alternative: ord.slice(1, 4).map(m => ({nome: (m.type === "play" ? "Gioca " : "Scarta ") + m.cards.map(E.cname).join(" "), pts: m.pts, p400: m.p400, p300: m.p300})),
-    p400: best.p400, p300: best.p300, oroAperto, targetEff: target,
+    p400: best.p400, p300: best.p300, oroAperto, argAperto, targetEff: target,
   };
 }

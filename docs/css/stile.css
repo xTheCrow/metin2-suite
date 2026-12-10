@@ -65,3 +65,4 @@ code{background:var(--SURF2);padding:1px 5px;border-radius:4px}
 .okey-lato{flex:1;min-width:260px;max-width:520px}.okey-lato h3{margin:0 0 6px}.okey-lato ol{padding-left:18px;margin:0 0 8px}
 #ok-anteprima{max-width:100%;border:1px solid var(--LINE);border-radius:6px;margin-top:8px;image-rendering:pixelated}
 details summary{cursor:pointer;color:var(--MUTED);font-weight:600}
+.pn-bronzo{background:#c03020;color:#fff;font-weight:700;font-size:13px;text-align:center;padding:6px;border-radius:6px;margin-bottom:8px}.pn-bronzo[hidden]{display:none}
