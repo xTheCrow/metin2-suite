@@ -28,6 +28,7 @@ except ImportError:
 import okey_engine as E
 from okey_partita import Partita
 from okey_vision import Visione
+from okey_marcatore import Marcatore, barre, posizioni_carte, COL_GIOCA, COL_SCARTA
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 # dove scrivere log/storico/posizione (la suite imposta M2S_DATA; da sola resta la cartella del programma)
@@ -243,6 +244,8 @@ def ciclo_cattura(stato: Stato, immagine=None):
                         stato.dati = {
                             "fase": fase, "mano": list(partita.mano),
                             "slot": lettura["mano"], "punti": partita.punti,
+                            "origine": tuple(int(v) for v in lettura["origine"]),
+                            "orig_schermo": (monitor["left"], monitor["top"]) if monitor else (0, 0),
                             "mazzo": partita.mazzo_x, "mancanti": partita.mancanti,
                             "da_pescare": partita.da_pescare(),
                             "inferite": sorted(partita.inferite),
@@ -286,7 +289,7 @@ class Finestra:
         self.l_target = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_ORO,
                                  font=("Segoe UI", 8, "bold"))
         self.l_target.pack(side="right")
-        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · Esc   ", bg=COL_PANEL,
+        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M marcatore · Esc   ", bg=COL_PANEL,
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
@@ -334,6 +337,10 @@ class Finestra:
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(300))
         for k in "dD":
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(0))
+        self.marcatore = Marcatore(self.root)
+        self.marcatore_attivo = True
+        for k in "mM":
+            self.root.bind(f"<KeyPress-{k}>", lambda e: self._tasto_marcatore())
         self.root.focus_force()
         self._aggiorna()
 
@@ -346,6 +353,22 @@ class Finestra:
         tk.Label(f, text=etichetta, bg=COL_PANEL, fg="#5a4a2a", font=("Segoe UI", 7),
                  anchor="w").pack(fill="x")
         return v
+
+    def _tasto_marcatore(self):
+        self.marcatore_attivo = not self.marcatore_attivo
+        if not self.marcatore_attivo:
+            self.marcatore.nascondi()
+
+    def _aggiorna_marcatore(self, dati, fresco):
+        if not (self.marcatore_attivo and fresco and isinstance(dati, dict)):
+            self.marcatore.nascondi()
+            return
+        lista = barre(dati, dati.get("orig_schermo", (0, 0)))
+        if not lista:
+            self.marcatore.nascondi()
+            return
+        gioca = dati["consiglio"]["mossa"]["type"] == "play"
+        self.marcatore.mostra(lista, COL_GIOCA if gioca else COL_SCARTA)
 
     def _set_target(self, t):
         with self.stato.lock:
@@ -434,6 +457,7 @@ class Finestra:
             text=f"Storico:  oro {storico['oro']}  ·  argento {storico['argento']}  ·  "
                  f"bronzo {storico['bronzo']}")
 
+        self._aggiorna_marcatore(dati, fresco)
         if dati is None or not fresco:
             self.l_titolo.config(text="In attesa…", fg=COL_MUTO)
             self.l_sotto.config(text="")
@@ -489,9 +513,12 @@ class Finestra:
             m = cons["mossa"]
             self.l_titolo.config(text=cons["titolo"], fg=COL_VERDE if m["type"] == "play"
                                  else COL_ORO)
-            self.l_sotto.config(text=("Gioca la combinazione" if m["type"] == "play"
-                                      else "Scarta questa carta (tasto destro)"),
-                                fg=COL_VERDE)
+            pos = " · ".join(str(i + 1) for i in posizioni_carte(d))
+            if m["type"] == "play":
+                sotto = f"Gioca le carte n. {pos} (da sinistra)" if pos else "Gioca la combinazione"
+            else:
+                sotto = f"Scarta la carta n. {pos} (tasto destro)" if pos else "Scarta questa carta (tasto destro)"
+            self.l_sotto.config(text=sotto, fg=COL_VERDE)
             self.l_perche.config(text=cons["perche"])
             self.l_p400.config(text=f"{cons['p400'] * 100:.1f}%".replace(".0%", "%"),
                                fg=COL_ORO if cons["p400"] > 0 else COL_TXT)
@@ -510,7 +537,18 @@ class Finestra:
         self.root.mainloop()
 
 
+def _dpi_fisici():
+    """Windows: coordinate in pixel fisici, le stesse della cattura (cosi' il marcatore cade sulla carta giusta)."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            pass
+
+
 def main():
+    _dpi_fisici()
     immagine = None
     if "--immagine" in sys.argv:
         immagine = sys.argv[sys.argv.index("--immagine") + 1]

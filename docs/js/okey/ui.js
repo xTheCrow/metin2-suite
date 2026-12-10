@@ -99,17 +99,17 @@ export function avviaOkey(dati, salvaTutto) {
 
   // --- pannello -------------------------------------------------------------
   const man = $("#ok-mano"), mx = man.getContext("2d");
-  function disegnaMano(slot, evid, inferite) {
+  function disegnaMano(slot, evid, inferite, colEv = "#7CFC00") {
     mx.clearRect(0, 0, man.width, man.height);
     for (let i = 0; i < 5; i++) {
       const x0 = 4 + i * 62, y0 = 6, w = 54, h = 66, s = slot[i];
       if (s && s !== "ignota") {
         const c = E.cid(s.num, s.col);
         mx.fillStyle = COL_CARTE[s.col]; mx.fillRect(x0, y0, w, h);
-        mx.strokeStyle = evid.has(c) ? "#7CFC00" : "#1a1108"; mx.lineWidth = evid.has(c) ? 3 : 1; mx.strokeRect(x0, y0, w, h);
+        mx.strokeStyle = evid.has(c) ? colEv : "#1a1108"; mx.lineWidth = evid.has(c) ? 3 : 1; mx.strokeRect(x0, y0, w, h);
         mx.fillStyle = "#fff"; mx.font = "bold 30px Segoe UI, sans-serif"; mx.textAlign = "center"; mx.fillText(String(s.num), x0 + w / 2, y0 + 44);
         if (inferite.has(c)) { mx.font = "bold 12px sans-serif"; mx.fillText("?", x0 + w - 8, y0 + 12); }
-        if (evid.has(c)) { mx.fillStyle = "#7CFC00"; mx.font = "12px sans-serif"; mx.fillText("▲", x0 + w / 2, y0 + h + 10); }
+        if (evid.has(c)) { mx.fillStyle = colEv; mx.font = "12px sans-serif"; mx.fillText("▲", x0 + w / 2, y0 + h + 10); }
       } else {
         mx.fillStyle = "#10201a"; mx.fillRect(x0, y0, w, h); mx.setLineDash([3, 3]); mx.strokeStyle = "#2a4a3a"; mx.strokeRect(x0, y0, w, h); mx.setLineDash([]);
         if (s === "ignota") { mx.fillStyle = "#c03020"; mx.font = "bold 24px sans-serif"; mx.textAlign = "center"; mx.fillText("?", x0 + w / 2, y0 + 44); }
@@ -129,7 +129,9 @@ export function avviaOkey(dati, salvaTutto) {
       disegnaMano([null, null, null, null, null], new Set(), new Set()); return;
     }
     const cons = d.consiglio, evid = new Set(cons ? cons.mossa.cards : []);
-    disegnaMano(d.slot, evid, new Set(d.inferite));
+    const gioca = cons && cons.mossa.type === "play", colEv = gioca ? "#7CFC00" : "#ff5040";
+    disegnaMano(d.slot, evid, new Set(d.inferite), colEv);
+    const pos = cons ? d.slot.flatMap((s, i) => s && s !== "ignota" && evid.has(E.cid(s.num, s.col)) ? [i + 1] : []).join(" · ") : "";
     set("#ok-punti", String(d.punti)); set("#ok-mazzo", d.mazzo === null ? "—" : String(d.mazzo));
     const av = [];
     if (d.slot.some(s => s === "ignota")) av.push("⚠️ una carta non è leggibile (vedi Diagnostica)");
@@ -142,7 +144,7 @@ export function avviaOkey(dati, salvaTutto) {
     else if (d.fase === "fine") { set("#ok-titolo", `Finita: ${d.esito}`); set("#ok-sotto", "ritira la ricompensa"); sotto.style.color = verde; set("#ok-perche", "Mazzo finito e nessuna combinazione possibile."); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
     else if (!cons) { set("#ok-titolo", d.fase === "attesa" ? "In attesa…" : "Calcolo…"); set("#ok-sotto", ""); set("#ok-perche", ""); }
     else {
-      set("#ok-titolo", cons.titolo); set("#ok-sotto", cons.mossa.type === "play" ? "Gioca la combinazione" : "Scarta questa carta (tasto destro)"); sotto.style.color = verde;
+      set("#ok-titolo", cons.titolo); set("#ok-sotto", gioca ? (pos ? `Gioca le carte n. ${pos} (da sinistra)` : "Gioca la combinazione") : (pos ? `Scarta la carta n. ${pos} (tasto destro)` : "Scarta questa carta (tasto destro)")); sotto.style.color = gioca ? verde : "#ff8070";
       set("#ok-perche", cons.perche); set("#ok-p400", pct(cons.p400)); set("#ok-p300", pct(cons.p300));
       set("#ok-alt", cons.alternative.length ? "Alternative:\n" + cons.alternative.map(a => `${a.nome.padEnd(16)} ${a.pts ? "+" + a.pts + " " : "   "}oro ${pct(a.p400).padStart(6)} arg ${pct(a.p300).padStart(6)}`).join("\n") : "");
     }
