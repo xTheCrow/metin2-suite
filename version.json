@@ -1,9 +1,9 @@
 {
-  "versione": "1.4.1",
+  "versione": "1.4.2",
   "zip": "metin2_suite_update.zip",
-  "sha256": "fc162e816e00f036db4a3d39a4e50da8b8cb6b12b5bb4be65f5736222cbc2aa8",
+  "sha256": "2b8e03390b1a48146bb4754eacb59832ef6358256c2d5e3f3de69f5566bd7a50",
   "novita": [
-    "Okey: banner «BRONZO ASSICURATO — termina partita» quando oro e argento sono allo 0%"
+    "Okey: la scritta BRONZO ASSICURATO ora compare sullo schermo, sopra le carte del gioco"
   ],
   "richiede_installa": false
 }

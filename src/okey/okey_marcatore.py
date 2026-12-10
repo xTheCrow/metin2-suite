@@ -93,3 +93,47 @@ class Marcatore:
             self.ultimo = None
             for w in self.finestre:
                 w.withdraw()
+
+
+class Banner:
+    """Scritta rossa sullo schermo, sopra la fila delle carte (trasparente ai click, non prende il focus)."""
+    ALTEZZA, DISTANZA_ALTO = 30, 14
+
+    def __init__(self, root):
+        self.root, self.w, self.ultimo = root, None, None
+
+    def _crea(self):
+        w = tk.Toplevel(self.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg="#c03020")
+        self.testo = tk.Label(w, bg="#c03020", fg="white", font=("Segoe UI", 11, "bold"))
+        self.testo.pack(fill="both", expand=True)
+        w.withdraw()
+        self.w, self._pronta = w, False
+
+    def mostra(self, d, testo, origine_schermo=(0, 0)):
+        if not d or not d.get("origine"):
+            return self.nascondi()
+        ox, oy = origine_schermo[0] + d["origine"][0], origine_schermo[1] + d["origine"][1]
+        x, y = ox + SLOT_DX - 4, oy + SLOT_DY - self.DISTANZA_ALTO - self.ALTEZZA
+        w_tot = SLOT_PASSO * 4 + CARTA_W + 1 + 8
+        chiave = (x, y, testo)
+        if chiave == self.ultimo:
+            return
+        self.ultimo = chiave
+        if self.w is None:
+            self._crea()
+        self.testo.config(text=testo)
+        self.w.geometry(f"{w_tot}x{self.ALTEZZA}{x:+d}{y:+d}")
+        self.w.deiconify()
+        if not self._pronta:
+            Marcatore._passa_i_click(self.w)
+            self._pronta = True
+        self.w.attributes("-topmost", True)
+
+    def nascondi(self):
+        if self.ultimo is not None:
+            self.ultimo = None
+            if self.w is not None:
+                self.w.withdraw()

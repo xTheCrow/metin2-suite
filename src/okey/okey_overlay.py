@@ -28,7 +28,7 @@ except ImportError:
 import okey_engine as E
 from okey_partita import Partita
 from okey_vision import Visione
-from okey_marcatore import Marcatore, barre, posizioni_carte, COL_GIOCA, COL_SCARTA
+from okey_marcatore import Banner, Marcatore, barre, posizioni_carte, COL_GIOCA, COL_SCARTA
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 # dove scrivere log/storico/posizione (la suite imposta M2S_DATA; da sola resta la cartella del programma)
@@ -294,8 +294,6 @@ class Finestra:
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
-        self.l_bronzo = tk.Label(corpo, text="", bg=COL_ROSSO, fg="white", font=("Segoe UI", 11, "bold"),
-                                 anchor="center", pady=4)           # visibile solo a bronzo certo
         self.l_titolo = tk.Label(corpo, text="In attesa…", bg=COL_PANEL, fg=COL_ORO,
                                  font=("Segoe UI", 17, "bold"), anchor="w")
         self.l_titolo.pack(fill="x")
@@ -341,6 +339,7 @@ class Finestra:
         for k in "dD":
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(0))
         self.marcatore = Marcatore(self.root)
+        self.banner = Banner(self.root)
         self.marcatore_attivo = True
         for k in "mM":
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._tasto_marcatore())
@@ -462,7 +461,7 @@ class Finestra:
 
         self._aggiorna_marcatore(dati, fresco)
         if dati is None or not fresco:
-            self._banner_bronzo(None)
+            self._banner_bronzo(None, None)
             self.l_titolo.config(text="In attesa…", fg=COL_MUTO)
             self.l_sotto.config(text="")
             self.l_perche.config(text=errore or "Apri il Gioco di carte Okey nel gioco.")
@@ -476,19 +475,18 @@ class Finestra:
         if self.stato.attivo:
             self.root.after(250, self._aggiorna)
 
-    def _banner_bronzo(self, cons):
-        """Oro e argento a 0%: il bronzo e' gia' deciso, inutile continuare."""
-        if cons and cons["p400"] == 0 and cons["p300"] == 0:
+    def _banner_bronzo(self, cons, dati=None):
+        """Oro e argento a 0%: il bronzo e' gia' deciso. La scritta sta SULLO SCHERMO, sopra le carte del gioco."""
+        if cons and dati and cons["p400"] == 0 and cons["p300"] == 0:
             certo = not cons.get("arg_aperto", True)
-            self.l_bronzo.config(text="BRONZO ASSICURATO — termina partita" + ("" if certo else "  (0% nelle simulazioni)"))
-            if not self.l_bronzo.winfo_ismapped():
-                self.l_bronzo.pack(fill="x", pady=(0, 6), before=self.l_titolo)
-        elif self.l_bronzo.winfo_ismapped():
-            self.l_bronzo.pack_forget()
+            self.banner.mostra(dati, "BRONZO ASSICURATO — termina partita" + ("" if certo else "  (0% nelle simulazioni)"),
+                               dati.get("orig_schermo", (0, 0)))
+        else:
+            self.banner.nascondi()
 
     def _mostra(self, d):
         fase, cons = d["fase"], d["consiglio"]
-        self._banner_bronzo(cons if fase == "consiglio" else None)
+        self._banner_bronzo(cons if fase == "consiglio" else None, d)
         evid = set(cons["mossa"]["cards"]) if cons else set()
         self._disegna_mano(d["slot"], evid, set(d["inferite"]))
         self.l_punti.config(text=str(d["punti"]))
