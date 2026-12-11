@@ -140,6 +140,25 @@ def calcola_consiglio(p: Partita, target):
 FILE_STORICO = os.path.join(DATI, "okey_storico.json")
 
 
+FILE_OPZIONI = os.path.join(DATI, "okey_opzioni.json")
+
+
+def _carica_opzioni():
+    try:
+        with open(FILE_OPZIONI) as f:
+            return dict(json.load(f))
+    except Exception:
+        return {}
+
+
+def _salva_opzioni(o):
+    try:
+        with open(FILE_OPZIONI, "w") as f:
+            json.dump(o, f)
+    except Exception:
+        pass
+
+
 def _carica_storico():
     try:
         with open(FILE_STORICO) as f:
@@ -290,7 +309,11 @@ class Finestra:
         self.l_target = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_ORO,
                                  font=("Segoe UI", 8, "bold"))
         self.l_target.pack(side="right")
-        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M marcatore · Esc   ", bg=COL_PANEL,
+        self.l_riquadri = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_VERDE, cursor="hand2",
+                                   font=("Segoe UI", 8, "bold"))
+        self.l_riquadri.pack(side="right", padx=(8, 0))
+        self.l_riquadri.bind("<Button-1>", lambda e: self._tasto_marcatore())
+        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M riquadri · Esc   ", bg=COL_PANEL,
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
@@ -340,7 +363,8 @@ class Finestra:
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(0))
         self.marcatore = Marcatore(self.root)
         self.banner = Banner(self.root)
-        self.marcatore_attivo = True
+        self.marcatore_attivo = bool(_carica_opzioni().get("riquadri", True))
+        self._mostra_stato_riquadri()
         for k in "mM":
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._tasto_marcatore())
         self.root.focus_force()
@@ -360,6 +384,14 @@ class Finestra:
         self.marcatore_attivo = not self.marcatore_attivo
         if not self.marcatore_attivo:
             self.marcatore.nascondi()
+            self.banner.nascondi()
+        _salva_opzioni({**_carica_opzioni(), "riquadri": self.marcatore_attivo})
+        self._mostra_stato_riquadri()
+
+    def _mostra_stato_riquadri(self):
+        on = self.marcatore_attivo
+        self.l_riquadri.config(text="RIQUADRI IN GIOCO: " + ("ON" if on else "OFF"),
+                               fg=COL_VERDE if on else COL_MUTO)
 
     def _aggiorna_marcatore(self, dati, fresco):
         if not (self.marcatore_attivo and fresco and isinstance(dati, dict)):
@@ -477,7 +509,7 @@ class Finestra:
 
     def _banner_bronzo(self, cons, dati=None):
         """Oro e argento a 0%: il bronzo e' gia' deciso. La scritta sta SULLO SCHERMO, sopra le carte del gioco."""
-        if cons and dati and cons["p400"] == 0 and cons["p300"] == 0:
+        if self.marcatore_attivo and cons and dati and cons["p400"] == 0 and cons["p300"] == 0:
             certo = not cons.get("arg_aperto", True)
             self.banner.mostra(dati, "BRONZO ASSICURATO — termina partita" + ("" if certo else "  (0% nelle simulazioni)"),
                                dati.get("orig_schermo", (0, 0)))

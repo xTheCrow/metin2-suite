@@ -1,9 +1,9 @@
 {
-  "versione": "1.4.2",
+  "versione": "1.4.3",
   "zip": "metin2_suite_update.zip",
-  "sha256": "2b8e03390b1a48146bb4754eacb59832ef6358256c2d5e3f3de69f5566bd7a50",
+  "sha256": "d0f414fb8cee8563c54a3f38d25ef0073b9acb8e9421315b275410b9e289ddb0",
   "novita": [
-    "Okey: la scritta BRONZO ASSICURATO ora compare sullo schermo, sopra le carte del gioco"
+    "Okey: corretto punteggio bloccato (100% oro a inizio partita), riquadri in gioco con interruttore ON/OFF"
   ],
   "richiede_installa": false
 }

@@ -78,15 +78,21 @@ class Partita:
 
         cambiato = False
         if punti is not None and self.n_punti >= self.CONFERME:
+            # il punteggio di una partita non cala mai: un valore piu' basso ma stabile (4+ frame) vuol dire che
+            # quello memorizzato era una lettura sbagliata o l'avanzo della partita precedente
             if punti % 10 == 0 and punti != self.punti and (
-                    punti > self.punti or (x == 24 and not ids)):
+                    punti > self.punti or (x == 24 and not ids) or self.n_punti >= 4):
                 self.punti = punti
                 cambiato = True
 
-        # nuova partita: mazzo pieno e mano vuota
-        if x == 24 and not ids and (self.iniziata or self.mano or self.usate):
+        # nuova partita: mazzo pieno e mano vuota, oppure contatore X risalito (mazzo rimescolato)
+        if (x == 24 and not ids and (self.iniziata or self.mano or self.usate)) or (
+                self.mazzo_x is not None and x > self.mazzo_x):
             self.reset()
-            self.punti = punti if punti is not None else 0
+            self.punti = punti if (punti is not None and punti % 10 == 0 and punti < 300) else 0
+            self.cand = None
+            if x != 24:
+                return True
             self.mazzo_x = 24
             return True
 

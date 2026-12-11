@@ -32,9 +32,9 @@ export class Partita {
     for (const c of inf) this.sospette.add(c);
 
     let cambiato = false;
-    if (punti !== null && this.nPunti >= Partita.CONFERME && punti % 10 === 0 && punti !== this.punti && (punti > this.punti || (x === 24 && !ids.length))) { this.punti = punti; cambiato = true; }
-    if (x === 24 && !ids.length && (this.iniziata || this.mano.length || this.usate.size)) {   // nuova partita
-      this.reset(); this.punti = punti !== null ? punti : 0; this.mazzoX = 24; return true;
+    if (punti !== null && this.nPunti >= Partita.CONFERME && punti % 10 === 0 && punti !== this.punti && (punti > this.punti || (x === 24 && !ids.length) || this.nPunti >= 4)) { this.punti = punti; cambiato = true; }
+    if ((x === 24 && !ids.length && (this.iniziata || this.mano.length || this.usate.size)) || (this.mazzoX !== null && x > this.mazzoX)) {   // nuova partita (o mazzo rimescolato)
+      this.reset(); this.punti = (punti !== null && punti % 10 === 0 && punti < 300) ? punti : 0; this.cand = null; if (x === 24) this.mazzoX = 24; return true;
     }
     const stabile = [...ids].sort((a, b) => a - b);
     if (JSON.stringify(stabile) !== JSON.stringify([...this.mano].sort((a, b) => a - b)) || x !== this.mazzoX) {
