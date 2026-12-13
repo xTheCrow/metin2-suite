@@ -1,9 +1,9 @@
 {
-  "versione": "1.4.3",
+  "versione": "1.4.4",
   "zip": "metin2_suite_update.zip",
-  "sha256": "d0f414fb8cee8563c54a3f38d25ef0073b9acb8e9421315b275410b9e289ddb0",
+  "sha256": "984e4a9e7c695a26375c4de5da5a4420f8c211bec42944adbb840431412713b8",
   "novita": [
-    "Okey: corretto punteggio bloccato (100% oro a inizio partita), riquadri in gioco con interruttore ON/OFF"
+    "Okey: % del dinamico personalizzabile; % oro/argento in una fascia sopra le carte nel gioco"
   ],
   "richiede_installa": false
 }

@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.4.3"
+VERSIONE = "1.4.4"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -142,6 +142,7 @@ class Dati:
         self.ncol = 1                                    # contatore per gli id delle colonne nuove
         self.dur = {c["id"]: 0 for c in self.cols}
         self.okey_target = "argento"
+        self.okey_soglia = 20                            # % per la modalita' dinamica
         self.repo = ""                                   # "utente/repo" GitHub da cui aggiornare
         self.end = {}                    # "id|dungeon" -> timestamp di scadenza
         self.suono = True
@@ -159,6 +160,10 @@ class Dati:
             self.cols = d.get("cols", self.cols)
             self.ncol = int(d.get("ncol", 1))
             self.okey_target = d.get("okey_target", self.okey_target)
+            try:
+                self.okey_soglia = max(1, min(99, int(d.get("okey_soglia", 20))))
+            except (TypeError, ValueError):
+                self.okey_soglia = 20
             self.repo = d.get("repo", self.repo)
             self.dur.update(d.get("dur", {}))
             self.end = {k: float(v) for k, v in d.get("end", {}).items()}
@@ -178,7 +183,7 @@ class Dati:
                 json.dump({"chars": self.chars, "dur": self.dur, "end": self.end,
                            "suono": self.suono, "pre": self.pre, "nid": self.nid,
                            "tema": self.tema, "cols": self.cols, "ncol": self.ncol,
-                           "okey_target": self.okey_target, "repo": self.repo}, f)
+                           "okey_target": self.okey_target, "okey_soglia": self.okey_soglia, "repo": self.repo}, f)
             os.replace(tmp, FILE_DATI)
         except Exception:
             pass
@@ -992,10 +997,23 @@ class App:
             c.pack(side="left", padx=(0, int(8 * k)))
             c.bind("<Button-1>", lambda _e, v=val: self._okey_target(v))
             self.okey_chip[val] = c
-        tk.Label(p, text="Dinamico: punta all'oro se la miglior mossa ha più del 20% di probabilità di 400+, "
-                         "altrimenti all'argento. Si cambia anche nell'overlay con i tasti O / A / D.",
+        rs = tk.Frame(p, bg=BG)
+        rs.pack(anchor="w", padx=px, pady=(int(10 * k), 0))
+        tk.Label(rs, text="Dinamico: punta all'oro se la miglior mossa ha più di", bg=BG, fg=MUTED,
+                 font=self.f_small).pack(side="left")
+        self.okey_soglia_var = tk.StringVar(value=str(self.d.okey_soglia))
+        sp = tk.Spinbox(rs, from_=1, to=99, width=3, textvariable=self.okey_soglia_var, font=self.f_ui_b,
+                        bg=SURF, fg=TXT, insertbackground=TXT, buttonbackground=SURF, relief="flat",
+                        justify="center", command=self._okey_soglia)
+        sp.pack(side="left", padx=int(6 * k))
+        sp.bind("<FocusOut>", lambda _e: self._okey_soglia())
+        sp.bind("<Return>", lambda _e: self._okey_soglia())
+        tk.Label(rs, text="% di probabilità di 400+, altrimenti all'argento.", bg=BG, fg=MUTED,
+                 font=self.f_small).pack(side="left")
+        tk.Label(p, text="Priorità e % valgono al prossimo avvio dell'overlay; la priorità si cambia anche "
+                         "nell'overlay con i tasti O / A / D. Default consigliato: 20.",
                  bg=BG, fg=MUTED, font=self.f_small, wraplength=int(900 * k), justify="left").pack(
-            anchor="w", padx=px, pady=(int(8 * k), 0))
+            anchor="w", padx=px, pady=(int(4 * k), 0))
         # statistiche simulate
         tk.Label(p, text="STATISTICHE SIMULATE  ·  350 PARTITE INTERE PER MODALITÀ, STESSI MAZZI",
                  bg=BG, fg=DIM, font=self.f_cap).pack(anchor="w", padx=px, pady=(int(18 * k), int(6 * k)))
@@ -1024,6 +1042,18 @@ class App:
             self.h_stato["Okey"].config(
                 text="Il cambio vale al prossimo avvio (o con i tasti O/A/D nell'overlay)")
 
+    def _okey_soglia(self):
+        try:
+            v = max(1, min(99, int(self.okey_soglia_var.get())))
+        except ValueError:
+            v = self.d.okey_soglia
+        self.okey_soglia_var.set(str(v))
+        if v != self.d.okey_soglia:
+            self.d.okey_soglia = v
+            self.d.salva()
+            if self._helper_attivo("Okey"):
+                self.h_stato["Okey"].config(text="La nuova % vale al prossimo avvio dell'overlay")
+
     def _okey_colora(self):
         for v, c in self.okey_chip.items():
             on = v == self.d.okey_target
@@ -1045,7 +1075,7 @@ class App:
         return p is not None and p.poll() is None
 
     def _comando_helper(self, nome):
-        extra = ["--target", self.d.okey_target] if nome == "Okey" else []
+        extra = ["--target", self.d.okey_target, "--soglia", str(self.d.okey_soglia)] if nome == "Okey" else []
         if getattr(sys, "frozen", False):
             base = [sys.executable]
         else:

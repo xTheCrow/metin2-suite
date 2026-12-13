@@ -112,19 +112,20 @@ class Banner:
         w.withdraw()
         self.w, self._pronta = w, False
 
-    def mostra(self, d, testo, origine_schermo=(0, 0)):
+    def mostra(self, d, testo, origine_schermo=(0, 0), sfondo="#c03020", testo_col="white"):
         if not d or not d.get("origine"):
             return self.nascondi()
         ox, oy = origine_schermo[0] + d["origine"][0], origine_schermo[1] + d["origine"][1]
         x, y = ox + SLOT_DX - 4, oy + SLOT_DY - self.DISTANZA_ALTO - self.ALTEZZA
         w_tot = SLOT_PASSO * 4 + CARTA_W + 1 + 8
-        chiave = (x, y, testo)
+        chiave = (x, y, testo, sfondo)
         if chiave == self.ultimo:
             return
         self.ultimo = chiave
         if self.w is None:
             self._crea()
-        self.testo.config(text=testo)
+        self.testo.config(text=testo, bg=sfondo, fg=testo_col)
+        self.w.configure(bg=sfondo)
         self.w.geometry(f"{w_tot}x{self.ALTEZZA}{x:+d}{y:+d}")
         self.w.deiconify()
         if not self._pronta:

@@ -35,7 +35,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATI = os.environ.get("M2S_DATA", BASE)
 CARTELLA_LOG = os.path.join(DATI, "log")
 os.makedirs(CARTELLA_LOG, exist_ok=True)
-SOGLIA_DINAMICO = 0.20      # modalita' dinamica: punta all'oro se P(oro) della miglior mossa supera il 20%
+SOGLIA_DINAMICO = 0.20      # valore di default (modificabile dalla suite, --soglia): dinamico punta all'oro se P(oro) della miglior mossa la supera
 _avvio = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 FILE_LOG = os.path.join(CARTELLA_LOG, f"okey_{_avvio}.log")
 _lock_log = threading.Lock()
@@ -75,20 +75,21 @@ class Stato:
         self.dati = None          # dict per l'interfaccia
         self.target = 300         # 300 = argento, 400 = oro, 0 = dinamico (oro se P(oro) > 20%, altrimenti argento)
         self.versione_target = 0
+        self.soglia = SOGLIA_DINAMICO
         self.storico = {"oro": 0, "argento": 0, "bronzo": 0}
 
 
 # ---------------------------------------------------------------------------
 # Consiglio
 # ---------------------------------------------------------------------------
-def calcola_consiglio(p: Partita, target):
+def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     mano, deck = list(p.mano), p.mazzo_ignoto
     dl = p.mazzo_x
     res = E.evaluate(mano, deck, p.punti, sims=SIMULAZIONI, deck_len=dl)
     if not res:
         return None
     if target == 0:                      # dinamico: decide a ogni mossa
-        target = 400 if max(r["p400"] for r in res) > SOGLIA_DINAMICO else 300
+        target = 400 if max(r["p400"] for r in res) > soglia else 300
     rk = E.rank_moves(res, SIMULAZIONI, target)
     ordinate = rk["sorted"]
     best = ordinate[0]
@@ -185,13 +186,13 @@ def ciclo_cattura(stato: Stato, immagine=None):
     mancante = False
     ultimo_snapshot = 0.0
 
-    def calcola(chiave, target, snap):
+    def calcola(chiave, target, snap, soglia):
         try:
-            c = calcola_consiglio(snap, target)
+            c = calcola_consiglio(snap, target, soglia)
         except Exception as e:                                   # noqa
             log(f"ERRORE calcolo consiglio: {e!r}")
             c = None
-        cache.update(chiave=chiave, target=target, consiglio=c, calcolo=False)
+        cache.update(chiave=chiave, target=(target, soglia), consiglio=c, calcolo=False)
 
     sct = mss.mss() if (mss and immagine is None) else None
     monitor = sct.monitors[0] if sct else None
@@ -236,17 +237,18 @@ def ciclo_cattura(stato: Stato, immagine=None):
                     fase = partita.fase()
                     with stato.lock:
                         target = stato.target
+                        soglia = stato.soglia
                     consiglio = None
                     if fase == "consiglio":
                         chiave = partita.stato_chiave()
-                        if cache["chiave"] == chiave and cache["target"] == target:
+                        if cache["chiave"] == chiave and cache["target"] == (target, soglia):
                             consiglio = cache["consiglio"]
                         elif not cache["calcolo"]:
                             cache["calcolo"] = True
                             snap = Partita()
                             snap.mano, snap.usate = list(partita.mano), set(partita.usate)
                             snap.punti, snap.mazzo_x = partita.punti, partita.mazzo_x
-                            threading.Thread(target=calcola, args=(chiave, target, snap),
+                            threading.Thread(target=calcola, args=(chiave, target, snap, soglia),
                                              daemon=True).start()
 
                     if fase == "fine" and not fine_registrata and partita.punti:
@@ -508,13 +510,18 @@ class Finestra:
             self.root.after(250, self._aggiorna)
 
     def _banner_bronzo(self, cons, dati=None):
-        """Oro e argento a 0%: il bronzo e' gia' deciso. La scritta sta SULLO SCHERMO, sopra le carte del gioco."""
-        if self.marcatore_attivo and cons and dati and cons["p400"] == 0 and cons["p300"] == 0:
+        """Fascia SULLO SCHERMO, sopra le carte del gioco: % di oro e argento; rossa se il bronzo e' gia' deciso."""
+        if not (self.marcatore_attivo and cons and dati):
+            self.banner.nascondi()
+            return
+        orig = dati.get("orig_schermo", (0, 0))
+        if cons["p400"] == 0 and cons["p300"] == 0:
             certo = not cons.get("arg_aperto", True)
             self.banner.mostra(dati, "BRONZO ASSICURATO — termina partita" + ("" if certo else "  (0% nelle simulazioni)"),
-                               dati.get("orig_schermo", (0, 0)))
+                               orig, "#c03020", "white")
         else:
-            self.banner.nascondi()
+            self.banner.mostra(dati, f"ORO {cons['p400'] * 100:.1f}%    ·    ARGENTO {cons['p300'] * 100:.1f}%",
+                               orig, "#1a1408", COL_ORO)
 
     def _mostra(self, d):
         fase, cons = d["fase"], d["consiglio"]
@@ -600,6 +607,11 @@ def main():
     if mss is None and immagine is None:
         raise SystemExit("Manca mss. Installa con:  pip install mss")
     stato = Stato()
+    if "--soglia" in sys.argv:
+        try:
+            stato.soglia = max(1, min(99, int(sys.argv[sys.argv.index("--soglia") + 1]))) / 100
+        except ValueError:
+            pass
     if "--target" in sys.argv:
         stato.target = {"oro": 400, "argento": 300, "dinamico": 0}.get(
             sys.argv[sys.argv.index("--target") + 1], 300)
