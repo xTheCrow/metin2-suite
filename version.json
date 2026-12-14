@@ -1,9 +1,9 @@
 {
-  "versione": "1.4.4",
+  "versione": "1.4.5",
   "zip": "metin2_suite_update.zip",
-  "sha256": "984e4a9e7c695a26375c4de5da5a4420f8c211bec42944adbb840431412713b8",
+  "sha256": "6f2db0ee34664a1ec0b2bcdf922cbbc35857913449b67cfb0203f04fdad26d6e",
   "novita": [
-    "Okey: % del dinamico personalizzabile; % oro/argento in una fascia sopra le carte nel gioco"
+    "Okey: lettura carte piu' robusta (1/7 non piu' scambiati per 5 su immagini sfocate), aggiunti modelli 5 e 8"
   ],
   "richiede_installa": false
 }

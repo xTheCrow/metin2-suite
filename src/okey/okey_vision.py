@@ -151,9 +151,11 @@ class LettoreCarte:
         k = int(np.argmax(fr))
         return (k, fr[k]) if fr[k] > 0.30 else (None, fr[k])
 
+    SOGLIE_GLIFO = (90, 110, 130)     # luminosita' massima dei pixel "scuri": si prova la piu' severa, poi le tolleranti
+
     @staticmethod
-    def glifo(tile):
-        m = tile.max(axis=2) < 90
+    def glifo(tile, soglia=90):
+        m = tile.max(axis=2) < soglia
         m[:8] = False
         m[44:] = False
         m[:, :5] = False
@@ -163,38 +165,53 @@ class LettoreCarte:
             return None
         return m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
+    # similarita' minima e distacco dal secondo classificato per accettare una cifra su un'immagine
+    # degradata (video compresso, finestra ridimensionata): con tutte le cifre 1..8 note non serve piu' dedurre
+    SOGLIA_DEBOLE = 0.60
+    DISTACCO = 0.10
+
     def numero(self, g):
         """(cifra, affidabilita) dal glifo scuro. Affidabilita: 'sicura', 'dedotta' o None."""
         gn = _norm(g)
-        migliore, sim = None, 0.0
+        per_cifra = {}
         for c, lst in self._norme.items():
-            for t in lst:
-                v = _iou(gn, t)
-                if v > sim:
-                    migliore, sim = c, v
+            per_cifra[c] = max(_iou(gn, t) for t in lst)
+        ordine = sorted(per_cifra.items(), key=lambda kv: -kv[1])
+        migliore, sim = ordine[0]
+        secondo = ordine[1][1] if len(ordine) > 1 else 0.0
         if sim >= self.SOGLIA_SI:
             return migliore, "sicura"
-        # cifra mai vista: l'Okey usa solo 1..8, restano 5 e 8
+        if sim >= self.SOGLIA_DEBOLE and sim - secondo >= self.DISTACCO:
+            return migliore, "dedotta"        # lettura incerta ma netta: marcata col "?"
+        # cifra mai vista (solo se manca un modello): l'Okey usa solo 1..8
         b = _buchi(g)
         manca = [c for c in range(1, 9) if c not in self.modelli]
         if b == 2 and 8 in manca:
             return 8, "dedotta"
-        if b == 0 and 5 in manca:
+        if b == 0 and 5 in manca and sim < self.SOGLIA_DEBOLE:
             return 5, "dedotta"
         return None, None
 
     def leggi_slot(self, tile):
-        """-> None (vuoto) | dict(num, col, aff) | 'ignota'"""
+        """-> None (vuoto) | dict(num, col, aff) | 'ignota'.
+        Se la lettura con la soglia severa non e' sicura (immagine sfocata o compressa) riprova con soglie
+        piu' tolleranti e tiene la prima lettura sicura, altrimenti la prima almeno netta."""
         k, fr = self.colore(tile)
         if k is None:
             return None
-        g = self.glifo(tile)
-        if g is None:
-            return "ignota"
-        n, aff = self.numero(g)
-        if n is None:
-            return "ignota"
-        return {"num": n, "col": k, "aff": aff}
+        prima = None
+        for soglia in self.SOGLIE_GLIFO:
+            g = self.glifo(tile, soglia)
+            if g is None:
+                continue
+            n, aff = self.numero(g)
+            if n is None:
+                continue
+            if aff == "sicura":
+                return {"num": n, "col": k, "aff": aff}
+            if prima is None:
+                prima = {"num": n, "col": k, "aff": aff}
+        return prima if prima else "ignota"
 
 
 class Visione:

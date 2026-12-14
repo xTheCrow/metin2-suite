@@ -133,31 +133,41 @@ export class LettoreCarte {
     const fr = [b / n, r / n, y / n], k = fr.indexOf(Math.max(...fr));
     return fr[k] > 0.30 ? k : null;
   }
-  glifo(img, x0, y0, w, h) {
+  glifo(img, x0, y0, w, h, soglia = 90) {
     let ymin = 1e9, ymax = -1, xmin = 1e9, xmax = -1, cnt = 0; const m = new Uint8Array(w * h);
     for (let j = 8; j < Math.min(h, 44); j++) for (let i = 5; i < Math.min(w, 35); i++) {
       const p = px(img, x0 + i, y0 + j);
-      if (Math.max(img.data[p], img.data[p + 1], img.data[p + 2]) < 90) { m[j * w + i] = 1; cnt++; if (j < ymin) ymin = j; if (j > ymax) ymax = j; if (i < xmin) xmin = i; if (i > xmax) xmax = i; }
+      if (Math.max(img.data[p], img.data[p + 1], img.data[p + 2]) < soglia) { m[j * w + i] = 1; cnt++; if (j < ymin) ymin = j; if (j > ymax) ymax = j; if (i < xmin) xmin = i; if (i > xmax) xmax = i; }
     }
     if (cnt < 20) return null;
     const g = []; for (let j = ymin; j <= ymax; j++) { const row = []; for (let i = xmin; i <= xmax; i++) row.push(!!m[j * w + i]); g.push(row); }
     return g;
   }
-  /** {cifra, aff:'sicura'|'dedotta'} oppure null */
+  /** {cifra, aff:'sicura'|'dedotta'} oppure null. Con tutte le cifre note accetta anche letture meno nitide
+   *  (somiglianza >= 0.60 e distacco >= 0.10 dalla seconda cifra) segnandole come incerte. */
   numero(g) {
-    const gn = norm(g); let migl = null, sim = 0;
-    for (const [c, lst] of Object.entries(this.norme)) for (const t of lst) { const v = iou(gn, t); if (v > sim) { migl = +c; sim = v; } }
+    const gn = norm(g), per = [];
+    for (const [c, lst] of Object.entries(this.norme)) per.push([Math.max(...lst.map(t => iou(gn, t))), +c]);
+    per.sort((a, b) => b[0] - a[0]);
+    const [sim, migl] = per[0], secondo = per.length > 1 ? per[1][0] : 0;
     if (sim >= 0.80) return {num: migl, aff: "sicura"};
+    if (sim >= 0.60 && sim - secondo >= 0.10) return {num: migl, aff: "dedotta"};
     const b = buchi(g), manca = [1, 2, 3, 4, 5, 6, 7, 8].filter(c => !(c in this.modelli));
     if (b === 2 && manca.includes(8)) return {num: 8, aff: "dedotta"};
-    if (b === 0 && manca.includes(5)) return {num: 5, aff: "dedotta"};
+    if (b === 0 && manca.includes(5) && sim < 0.60) return {num: 5, aff: "dedotta"};
     return null;
   }
-  /** null (vuoto) | {num,col,aff} | "ignota" */
+  /** null (vuoto) | {num,col,aff} | "ignota". Soglie del glifo: severa, poi tolleranti (immagine sfocata/compressa). */
   leggiSlot(img, x0, y0) {
     const k = this.colore(img, x0, y0, 39, 52); if (k === null) return null;
-    const g = this.glifo(img, x0, y0, 39, 52); if (!g) return "ignota";
-    const n = this.numero(g); return n ? {num: n.num, col: k, aff: n.aff} : "ignota";
+    let prima = null;
+    for (const soglia of [90, 110, 130]) {
+      const g = this.glifo(img, x0, y0, 39, 52, soglia); if (!g) continue;
+      const n = this.numero(g); if (!n) continue;
+      if (n.aff === "sicura") return {num: n.num, col: k, aff: n.aff};
+      if (!prima) prima = {num: n.num, col: k, aff: n.aff};
+    }
+    return prima || "ignota";
   }
 }
 
