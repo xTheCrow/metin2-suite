@@ -1,9 +1,9 @@
 {
-  "versione": "1.4.5",
+  "versione": "1.4.6",
   "zip": "metin2_suite_update.zip",
-  "sha256": "6f2db0ee34664a1ec0b2bcdf922cbbc35857913449b67cfb0203f04fdad26d6e",
+  "sha256": "c4948503aec125407a2fa469afbfbcec59c3e71b3b758685ea2c1994438ba104",
   "novita": [
-    "Okey: lettura carte piu' robusta (1/7 non piu' scambiati per 5 su immagini sfocate), aggiunti modelli 5 e 8"
+    "Natale: ghirlanda di luci, bordo verde e titolo festivo sugli overlay Okey e Yutnori"
   ],
   "richiede_installa": false
 }

@@ -9,6 +9,15 @@ punteggio, e consiglia la mossa con il motore Monte Carlo dell'Okey Helper.
 Uso:   python okey_overlay.py
        python okey_overlay.py --immagine screenshot.png     (prova su una foto)
 """
+try:
+    import natale
+except Exception:                      # decorazioni opzionali: mai bloccare l'overlay
+    class natale:                      # noqa
+        NATALE = False
+        bordo_colore = staticmethod(lambda d: d)
+        titolo = staticmethod(lambda t: t)
+        ghirlanda = staticmethod(lambda *a, **k: None)
+
 import datetime
 import json
 import os
@@ -299,14 +308,18 @@ class Finestra:
         self.root.overrideredirect(True)
         self.root.geometry(self._posizione_salvata())
 
-        bordo = tk.Frame(self.root, bg=COL_RIM, padx=1, pady=1)
+        bordo = tk.Frame(self.root, bg=natale.bordo_colore(COL_RIM), padx=2 if natale.NATALE else 1,
+                         pady=2 if natale.NATALE else 1)
         bordo.pack(fill="both", expand=True)
         corpo = tk.Frame(bordo, bg=COL_PANEL, padx=14, pady=12)
         corpo.pack(fill="both", expand=True)
+        gh = natale.ghirlanda(corpo, COL_PANEL)
+        if gh is not None:
+            gh.pack(fill="x", pady=(0, 4))
 
         barra = tk.Frame(corpo, bg=COL_PANEL)
         barra.pack(fill="x")
-        tk.Label(barra, text="OKEY  ·  xTheCrow", bg=COL_PANEL, fg=COL_MUTO,
+        tk.Label(barra, text=natale.titolo("OKEY  ·  xTheCrow"), bg=COL_PANEL, fg=COL_MUTO,
                  font=("Segoe UI", 8, "bold")).pack(side="left")
         self.l_target = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_ORO,
                                  font=("Segoe UI", 8, "bold"))
