@@ -66,3 +66,5 @@ code{background:var(--SURF2);padding:1px 5px;border-radius:4px}
 #ok-anteprima{max-width:100%;border:1px solid var(--LINE);border-radius:6px;margin-top:8px;image-rendering:pixelated}
 details summary{cursor:pointer;color:var(--MUTED);font-weight:600}
 .pn-bronzo{background:#c03020;color:#fff;font-weight:700;font-size:13px;text-align:center;padding:6px;border-radius:6px;margin-bottom:8px}.pn-bronzo[hidden]{display:none}
+
+.fig-guida{margin:8px 0 12px}.fig-guida img{max-width:100%;border-radius:8px;border:1px solid var(--LINE,#3a2a10);display:block}.fig-guida figcaption{color:var(--MUTED);font-size:12px;margin-top:4px}
