@@ -15,6 +15,7 @@ class SchedaClient:
         self.backend = backend if backend is not None else C.crea_backend()
         self.clienti = []
         self.monitor = []
+        self.esclusi = set()          # PID dei client esclusi dalla disposizione (restano dove li metti tu)
         k, c = self.k, col
         px = int(22 * k)
         self.p = parent
@@ -60,10 +61,10 @@ class SchedaClient:
         st.map("Cl.Treeview", background=[("selected", c["ACC"])], foreground=[("selected", c["ACC_TXT"])])
         box = tk.Frame(parent, bg=c["SURF"], highlightthickness=1, highlightbackground=c["LINE"])
         box.pack(fill="both", expand=True, padx=px, pady=(int(12 * k), 0))
-        cols = ("n", "pid", "proc", "titolo", "dim", "pos", "stato")
+        cols = ("n", "ord", "pid", "proc", "titolo", "dim", "pos", "stato")
         self.tv = ttk.Treeview(box, columns=cols, show="headings", style="Cl.Treeview", selectmode="extended",
                                height=9)
-        for cid, nome, w, anc in (("n", "#", 40, "center"), ("pid", "PID", 70, "center"),
+        for cid, nome, w, anc in (("n", "#", 40, "center"), ("ord", "In ordine", 80, "center"), ("pid", "PID", 70, "center"),
                                   ("proc", "Processo", 150, "w"), ("titolo", "Finestra", 200, "w"), ("dim", "Dimensione", 110, "center"),
                                   ("pos", "Posizione", 110, "center"), ("stato", "Stato", 140, "w")):
             self.tv.heading(cid, text=nome)
@@ -75,11 +76,13 @@ class SchedaClient:
         self.tv.pack(side="left", fill="both", expand=True)
         vs.pack(side="right", fill="y")
         self.tv.bind("<Double-1>", lambda _e: self.primo_piano())
+        self.tv.bind("<Button-1>", self._clic_riga, add="+")
 
         # -- azioni sui client ----------------------------------------------------------
         ra = tk.Frame(parent, bg=c["BG"])
         ra.pack(fill="x", padx=px, pady=(int(10 * k), 0))
         for testo, cmd in (("⟳  Aggiorna", self.aggiorna), ("Porta in primo piano", self.primo_piano),
+                           ("Escludi / includi dall'ordine", self.escludi_selezionati),
                            ("Minimizza tutti", self.minimizza_tutti), ("Ripristina tutti", self.ripristina_tutti)):
             app._chip(ra, testo, cmd).pack(side="left", padx=(0, int(6 * k)))
         b = app._chip(ra, "✕  Termina selezionati", self.termina)
@@ -109,7 +112,8 @@ class SchedaClient:
         sp.bind("<FocusOut>", lambda _e: self._salva_opz())
         r2 = tk.Frame(cc, bg=c["SURF"])
         r2.pack(fill="x", pady=(int(8 * k), 0))
-        app._chip(r2, "▦  Disponi", self.disponi, primario=True).pack(side="left")
+        self.b_disponi = app._chip(r2, "▦  Disponi", self.disponi, primario=True)
+        self.b_disponi.pack(side="left")
         self.l_nota = tk.Label(r2, text="", bg=c["SURF"], fg=c["MUTED"], font=app.f_small, justify="left",
                                wraplength=int(640 * k))
         self.l_nota.pack(side="left", padx=int(12 * k))
@@ -219,9 +223,12 @@ class SchedaClient:
             tag = ("hung",) if cl.non_risponde else (("min",) if cl.minimizzata else ())
             w, h = cl.dim
             self.tv.insert("", "end", iid=str(i), tags=tag,
-                           values=(i + 1, cl.pid, cl.processo or "(illeggibile)", cl.titolo, f"{w}×{h}", f"{cl.rect[0]}, {cl.rect[1]}", stato))
+                           values=(i + 1, "—  fuori" if cl.pid in self.esclusi else "✓", cl.pid, cl.processo or "(illeggibile)", cl.titolo, f"{w}×{h}", f"{cl.rect[0]}, {cl.rect[1]}", stato))
             if cl.hwnd in prima:
                 self.tv.selection_add(str(i))
+        if hasattr(self, "b_disponi"):
+            n_in = sum(1 for c in self.clienti if c.pid not in self.esclusi)
+            self.b_disponi.config(text=f"▦  Disponi {n_in} client" + (f"  ({len(self.clienti) - n_in} esclusi)" if n_in != len(self.clienti) else ""))
         nomi = [m.nome for m in self.monitor]
         self.cb_mon.config(values=nomi)
         if self.v_mon.get() not in nomi:
@@ -237,6 +244,30 @@ class SchedaClient:
         else:
             bloccati = sum(c.non_risponde for c in self.clienti)
             self.l_stato.config(text=f"{len(self.clienti)} client" + (f"  ·  {bloccati} non risponde" if bloccati else ""))
+
+    def _clic_riga(self, ev):
+        """Un clic sulla colonna «In ordine» include / esclude quel client dalla disposizione."""
+        if self.tv.identify_region(ev.x, ev.y) != "cell" or self.tv.identify_column(ev.x) != "#2":
+            return
+        riga = self.tv.identify_row(ev.y)
+        if riga:
+            self._toggla_esclusione([self.clienti[int(riga)]])
+            return "break"
+
+    def escludi_selezionati(self):
+        sel = self._selezionati()
+        if not sel:
+            self.l_nota.config(text="Seleziona prima i client da escludere (o includere di nuovo) dall'ordine.")
+            return
+        self._toggla_esclusione(sel)
+
+    def _toggla_esclusione(self, lista):
+        # se almeno uno e' incluso li escludo tutti, altrimenti li includo tutti
+        if any(c.pid not in self.esclusi for c in lista):
+            self.esclusi.update(c.pid for c in lista)
+        else:
+            self.esclusi.difference_update(c.pid for c in lista)
+        self.aggiorna()
 
     def primo_piano(self):
         sel = self._selezionati()
@@ -299,10 +330,9 @@ class SchedaClient:
 
     def disponi(self):
         self._salva_opz()
-        sel = self._selezionati()
-        gruppo = C.ordina(sel if sel else self.clienti, self.v_ord.get())
+        gruppo = C.ordina([c for c in self.clienti if c.pid not in self.esclusi], self.v_ord.get())
         if not gruppo:
-            self.l_nota.config(text="Nessun client da disporre.")
+            self.l_nota.config(text="Nessun client da disporre (sono tutti esclusi?).")
             return
         mon = next((m for m in self.monitor if m.nome == self.v_mon.get()), None) or (self.monitor[0] if self.monitor else None)
         if mon is None:
@@ -310,8 +340,11 @@ class SchedaClient:
             return
         esiti = C.disponi(self.backend, gruppo, self.v_lay.get(), mon.area, self.app.d.client_scarto)
         sov = self._sovrapposte(esiti)
+        fuori = sum(1 for c in self.clienti if c.pid in self.esclusi)
         base = (f"{len(esiti)} finestre disposte ({self.v_lay.get()}, {mon.nome})."
-                + (" Alcune si sovrappongono: la dimensione dei client è fissa e non entrano tutte." if sov else ""))
+                + (f" {fuori} escluse: non toccate." if fuori else "")
+                + (" Alcune si sovrappongono: la dimensione dei client è fissa e non entrano tutte."
+                   if sov and self.v_lay.get() == "Griglia" else ""))
         self.l_nota.config(text=base)
         self.root.after(500, lambda: self._verifica_posizioni(esiti, base))
 

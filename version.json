@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.3",
+  "versione": "1.5.4",
   "zip": "metin2_suite_update.zip",
-  "sha256": "049f401b79326f401fabdbb792a33a3a8925b24685b63c64264ef2cc031db552",
+  "sha256": "6d334c51f07cc62dafb1bd7efbee666c4cd9ed8496cd632e83fcbcd92d3e598d",
   "novita": [
-    "Client: selezione automatica del client attivo, ordine/minimizza piu' robusti con verifica e diagnosi permessi"
+    "Client: colonna 'In ordine' per escludere client dalla disposizione"
   ],
   "richiede_installa": false
 }
