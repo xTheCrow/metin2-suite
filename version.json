@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.1",
+  "versione": "1.5.2",
   "zip": "metin2_suite_update.zip",
-  "sha256": "eee51e9927279404a85b84f280a408bbe499fa8a13c126091d976d3056598fc2",
+  "sha256": "be35a026ec82455a38c6f3746cd314169cb6115963b1edf965c8e1168b3dd6a1",
   "novita": [
-    "Client: Rileva non si confonde piu' con la suite/browser, riconoscimento per titolo se il processo e' illeggibile, modalita' diagnostica"
+    "Client: interruttore diagnostica ben visibile (☐/☑)"
   ],
   "richiede_installa": false
 }

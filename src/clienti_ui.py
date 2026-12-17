@@ -46,9 +46,10 @@ class SchedaClient:
         e.bind("<FocusOut>", lambda _e: self._cambia_exe())
         app._chip(rr, "Rileva dalla finestra METIN2", self.rileva).pack(side="left")
         self.v_tutte = tk.BooleanVar(value=False)
-        tk.Checkbutton(rr, text="Mostra tutte le finestre (diagnostica)", variable=self.v_tutte, bg=c["BG"],
-                       fg=c["MUTED"], activebackground=c["BG"], selectcolor=c["SURF"], font=app.f_small,
-                       command=self.aggiorna).pack(side="left", padx=int(12 * k))
+        self.b_tutte = tk.Label(rr, text="", bg=c["BG"], fg=c["MUTED"], font=app.f_small, cursor="hand2")
+        self.b_tutte.pack(side="left", padx=int(14 * k))
+        self.b_tutte.bind("<Button-1>", lambda _e: self._toggla_tutte())
+        self._colora_tutte()
 
         # -- elenco ---------------------------------------------------------------------
         st = ttk.Style()
@@ -125,6 +126,16 @@ class SchedaClient:
         cb.pack(side="left", padx=(0, int(10 * self.k)))
         cb.bind("<<ComboboxSelected>>", lambda _e: self._salva_opz())
         return cb
+
+    def _colora_tutte(self):
+        on = self.v_tutte.get()
+        self.b_tutte.config(text=("☑  " if on else "☐  ") + "Mostra tutte le finestre (solo diagnostica)",
+                            fg=self.c["WARN"] if on else self.c["MUTED"])
+
+    def _toggla_tutte(self):
+        self.v_tutte.set(not self.v_tutte.get())
+        self._colora_tutte()
+        self.aggiorna()
 
     def _salva_opz(self):
         d = self.app.d
