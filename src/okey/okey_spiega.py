@@ -1,8 +1,8 @@
 """Spiegazione della mossa consigliata dall'Okey: perche' proprio quella e non le altre.
 
-Tutto quello che compare e' calcolato dai dati dell'engine (percentuali delle simulazioni, combinazioni in mano,
-carte non ancora uscite): niente frasi generiche. Le percentuali sono stime da simulazioni (errore tipico ~2 punti
-percentuali): per questo quando due mosse sono alla pari si dice che decide il punteggio medio.
+Tutto quello che compare e' calcolato dai dati dell'engine (percentuali, combinazioni in mano, carte non ancora
+uscite): niente frasi generiche. Con il mazzo grande le percentuali sono stime da simulazioni (errore ~2 punti
+percentuali, e di solito per difetto); nel finale sono esatte (okey_esatto).
 """
 import okey_engine as E
 
@@ -71,7 +71,7 @@ def _pp(x):
 
 
 def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, tol, dinamico=False, soglia=0.20,
-           max_disp=None, sims=1500):
+           max_disp=None, sims=1500, esatto=False):
     """-> [(titolo, [righe])]"""
     sezioni = []
     obiettivo = 400 if target_eff >= 400 else 300
@@ -101,9 +101,15 @@ def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, to
     else:
         crit_txt = ("Criterio: 1) probabilità di arrivare ad almeno 300; 2) a parità, probabilità di arrivare a 400; "
                     "3) punteggio medio finale.")
-    sezioni.append(("Come scelgo", [crit_txt,
-                    f"«A parità» = differenza entro ±{tol * 100:.1f} punti percentuali, cioè dentro il rumore delle "
-                    f"{sims} simulazioni."]))
+    if esatto:
+        metodo = ("Percentuali ESATTE: ho considerato tutte le pescate possibili e per ognuna la giocata migliore "
+                  "(nessun errore statistico). «Punteggio medio» = media giocando per fare più punti possibile.")
+    else:
+        metodo = (f"Percentuali STIMATE con {sims} simulazioni: «a parità» = differenza entro ±{tol * 100:.1f} punti "
+                  f"percentuali (rumore statistico). Le simulazioni giocano in modo semplice, quindi le % sono più "
+                  f"basse di quelle vere (su 500 partite di prova, a inizio partita circa la metà). Da mazzo "
+                  f"≤ 9 diventano esatte.")
+    sezioni.append(("Come scelgo", [crit_txt, metodo]))
 
     # ---- 3. perche' questa mossa ---------------------------------------------------------
     r = []

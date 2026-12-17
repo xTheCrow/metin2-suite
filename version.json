@@ -1,9 +1,9 @@
 {
-  "versione": "1.8.1",
+  "versione": "1.9.0",
   "zip": "metin2_suite_update.zip",
-  "sha256": "22befa36bcc6e4e47ddbed8e6621a101663fd289d1b7aadc54f9866017a466c7",
+  "sha256": "d753224f7c0bc2a55aed6d901846550421c28cc5fcb87faa84901e67ec2f4752",
   "novita": [
-    "Okey: scritta cliccabile SPIEGAZIONE ON/OFF"
+    "Okey: calcolo esatto nel finale (mazzo <= 9): % vere e mossa ottima; etichetta esatte/stimate"
   ],
   "richiede_installa": false
 }

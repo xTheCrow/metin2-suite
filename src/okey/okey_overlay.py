@@ -36,6 +36,7 @@ except ImportError:
 
 import okey_engine as E
 import okey_spiega
+import okey_esatto
 from okey_partita import Partita
 from okey_vision import Visione
 from okey_marcatore import Banner, Marcatore, barre, posizioni_carte, COL_GIOCA, COL_SCARTA
@@ -92,16 +93,29 @@ class Stato:
 # ---------------------------------------------------------------------------
 # Consiglio
 # ---------------------------------------------------------------------------
+_ESATTO = okey_esatto.Esatto()          # memoria condivisa: i valori dipendono solo dallo stato, valgono fra partite
+
+
 def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     mano, deck = list(p.mano), p.mazzo_ignoto
     dl = p.mazzo_x
-    res = E.evaluate(mano, deck, p.punti, sims=SIMULAZIONI, deck_len=dl)
+    k = len(deck) if dl is None else max(0, min(dl, len(deck)))
+    res, esatto = None, False
+    if okey_esatto.fattibile(k, len(deck)):   # finale: calcolo esatto (tutte le pescate, gioco perfetto)
+        try:
+            if len(_ESATTO.p) + len(_ESATTO.m) > 1_500_000:      # limite di memoria (~300 MB)
+                _ESATTO.svuota()
+            res, esatto = _ESATTO.valuta(mano, deck, p.punti, k), True
+        except okey_esatto.Troppo:
+            res, esatto = None, False
+    if res is None:
+        res = E.evaluate(mano, deck, p.punti, sims=SIMULAZIONI, deck_len=dl)
     if not res:
         return None
     dinamico = target == 0
     if target == 0:                      # dinamico: decide a ogni mossa
         target = 400 if max(r["p400"] for r in res) > soglia else 300
-    rk = E.rank_moves(res, SIMULAZIONI, target)
+    rk = okey_esatto.rank_esatto(res, target) if esatto else E.rank_moves(res, SIMULAZIONI, target)
     ordinate = rk["sorted"]
     best = ordinate[0]
     nxt = ordinate[1] if len(ordinate) > 1 else None
@@ -139,7 +153,7 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     try:
         spiegazione = okey_spiega.spiega(
             mano, deck, p.punti, p.mazzo_x, ordinate, best, target, crit, tol,
-            dinamico=dinamico, soglia=soglia, max_disp=max_disp, sims=SIMULAZIONI)
+            dinamico=dinamico, soglia=soglia, max_disp=max_disp, sims=SIMULAZIONI, esatto=esatto)
     except Exception:                      # la spiegazione e' un extra: non deve mai bloccare il consiglio
         spiegazione = []
     return {
@@ -149,7 +163,7 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
                                   + " ".join(E.cname(c) for c in m["cards"]), "pts": m["pts"], "p400": m["p400"],
                          "p300": m["p300"]} for m in ordinate[1:4]],
         "p400": best["p400"], "p300": best["p300"], "oro_aperto": oro_aperto, "arg_aperto": arg_aperto,
-        "target_eff": target,
+        "target_eff": target, "esatto": esatto,
     }
 
 
@@ -368,6 +382,8 @@ class Finestra:
         self.l_p300 = self._cella(riga, "argento 300+")
         self.l_punti = self._cella(riga, "punteggio")
         self.l_mazzo = self._cella(riga, "mazzo")
+        self.l_metodo = tk.Label(corpo, text="", bg=COL_PANEL, fg="#5a4a2a", font=("Segoe UI", 7), anchor="w")
+        self.l_metodo.pack(fill="x")
 
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(9, 5))
         self.l_alt = tk.Label(corpo, text="", bg=COL_PANEL, fg="#a08a50",
@@ -625,6 +641,7 @@ class Finestra:
             self.l_titolo.config(text="In attesa…", fg=COL_MUTO)
             self.l_sotto.config(text="")
             self.l_perche.config(text=errore or "Apri il Gioco di carte Okey nel gioco.")
+            self.l_metodo.config(text="")
             self.l_alt.config(text="")
             self.l_avviso.config(text="")
             for l in (self.l_p400, self.l_p300, self.l_punti, self.l_mazzo):
@@ -668,6 +685,8 @@ class Finestra:
 
     def _mostra(self, d):
         fase, cons = d["fase"], d["consiglio"]
+        if fase != "consiglio" or cons is None:
+            self.l_metodo.config(text="")
         self._banner_bronzo(cons if fase == "consiglio" else None, d)
         evid = set(cons["mossa"]["cards"]) if cons else set()
         self._disegna_mano(d["slot"], evid, set(d["inferite"]))
@@ -715,6 +734,10 @@ class Finestra:
                 sotto = f"Scarta la carta n. {pos} (tasto destro)" if pos else "Scarta questa carta (tasto destro)"
             self.l_sotto.config(text=sotto, fg=COL_VERDE)
             self.l_perche.config(text=cons["perche"])
+            self.l_metodo.config(
+                text="% esatte: tutte le pescate possibili, giocando al meglio" if cons.get("esatto") else
+                "% stimate con simulazioni: più basse del reale (a inizio partita circa la metà); "
+                f"esatte da mazzo ≤ {okey_esatto.MAZZO_MAX}", fg=COL_VERDE if cons.get("esatto") else "#5a4a2a")
             self.l_p400.config(text=f"{cons['p400'] * 100:.1f}%".replace(".0%", "%"),
                                fg=COL_ORO if cons["p400"] > 0 else COL_TXT)
             self.l_p300.config(text=f"{cons['p300'] * 100:.1f}%".replace(".0%", "%"),
