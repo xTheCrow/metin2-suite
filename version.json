@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.0",
+  "versione": "1.5.1",
   "zip": "metin2_suite_update.zip",
-  "sha256": "bd1c3ae6f2f52544a4f5b4bdc2d0448c84985073e0d1316db7ecf91b73d6f031",
+  "sha256": "eee51e9927279404a85b84f280a408bbe499fa8a13c126091d976d3056598fc2",
   "novita": [
-    "Nuova scheda Client: elenco client Metin2 (PID/processo), termina, griglia/cascata/ventaglio, minimizza/ripristina"
+    "Client: Rileva non si confonde piu' con la suite/browser, riconoscimento per titolo se il processo e' illeggibile, modalita' diagnostica"
   ],
   "richiede_installa": false
 }

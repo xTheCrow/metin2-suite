@@ -45,8 +45,10 @@ class SchedaClient:
         e.bind("<Return>", lambda _e: self._cambia_exe())
         e.bind("<FocusOut>", lambda _e: self._cambia_exe())
         app._chip(rr, "Rileva dalla finestra METIN2", self.rileva).pack(side="left")
-        tk.Label(rr, text="(es. il nome .exe del client: lo trova da solo se c'è una finestra «METIN2» aperta)",
-                 bg=c["BG"], fg=c["DIM"], font=app.f_small).pack(side="left", padx=int(10 * k))
+        self.v_tutte = tk.BooleanVar(value=False)
+        tk.Checkbutton(rr, text="Mostra tutte le finestre (diagnostica)", variable=self.v_tutte, bg=c["BG"],
+                       fg=c["MUTED"], activebackground=c["BG"], selectcolor=c["SURF"], font=app.f_small,
+                       command=self.aggiorna).pack(side="left", padx=int(12 * k))
 
         # -- elenco ---------------------------------------------------------------------
         st = ttk.Style()
@@ -57,11 +59,11 @@ class SchedaClient:
         st.map("Cl.Treeview", background=[("selected", c["ACC"])], foreground=[("selected", c["ACC_TXT"])])
         box = tk.Frame(parent, bg=c["SURF"], highlightthickness=1, highlightbackground=c["LINE"])
         box.pack(fill="both", expand=True, padx=px, pady=(int(12 * k), 0))
-        cols = ("n", "pid", "titolo", "dim", "pos", "stato")
+        cols = ("n", "pid", "proc", "titolo", "dim", "pos", "stato")
         self.tv = ttk.Treeview(box, columns=cols, show="headings", style="Cl.Treeview", selectmode="extended",
                                height=9)
-        for cid, nome, w, anc in (("n", "#", 40, "center"), ("pid", "PID", 80, "center"),
-                                  ("titolo", "Finestra", 220, "w"), ("dim", "Dimensione", 110, "center"),
+        for cid, nome, w, anc in (("n", "#", 40, "center"), ("pid", "PID", 70, "center"),
+                                  ("proc", "Processo", 150, "w"), ("titolo", "Finestra", 200, "w"), ("dim", "Dimensione", 110, "center"),
                                   ("pos", "Posizione", 110, "center"), ("stato", "Stato", 140, "w")):
             self.tv.heading(cid, text=nome)
             self.tv.column(cid, width=int(w * k), anchor=anc, stretch=(cid == "titolo"))
@@ -154,13 +156,17 @@ class SchedaClient:
 
     # -- azioni -------------------------------------------------------------------------
     def rileva(self):
-        exe = C.rileva_exe(self.backend.elenco())
+        import os
+        exe = C.rileva_exe(self.backend.elenco(), escludi_pid=os.getpid())
         if exe:
             self.v_exe.set(exe)
             self._cambia_exe()
             self.l_stato.config(text=f"Processo rilevato: {exe}")
         else:
-            self.l_stato.config(text="Nessuna finestra «METIN2» (o più processi diversi): scrivi il nome a mano")
+            n = C.finestre_titolo(self.backend.elenco())
+            nomi = sorted({c.processo or "(illeggibile)" for c in n})
+            self.l_stato.config(text=("Trovate finestre «METIN2» ma con processi diversi o illeggibili: " + ", ".join(nomi)
+                                      + " — scrivi il nome a mano") if n else "Nessuna finestra con «METIN2» nel titolo")
 
     def aggiorna(self, silenzioso=False):
         if self.backend is None:
@@ -173,21 +179,31 @@ class SchedaClient:
             return
         # mantiene la selezione (per handle) tra un aggiornamento e l'altro
         prima = {c.hwnd for c in self._selezionati()}
-        self.clienti = C.ordina(C.filtra(tutte, self.app.d.client_exe), self.v_ord.get())
+        self.n_titolo = C.finestre_titolo(tutte)
+        if self.v_tutte.get():
+            self.clienti = sorted(tutte, key=lambda c: (c.processo.lower(), c.pid))
+        else:
+            self.clienti = C.ordina(C.filtra(tutte, self.app.d.client_exe), self.v_ord.get())
         self.tv.delete(*self.tv.get_children())
         for i, cl in enumerate(self.clienti):
             stato = "Non risponde" if cl.non_risponde else ("Minimizzata" if cl.minimizzata else "OK")
             tag = ("hung",) if cl.non_risponde else (("min",) if cl.minimizzata else ())
             w, h = cl.dim
             self.tv.insert("", "end", iid=str(i), tags=tag,
-                           values=(i + 1, cl.pid, cl.titolo, f"{w}×{h}", f"{cl.rect[0]}, {cl.rect[1]}", stato))
+                           values=(i + 1, cl.pid, cl.processo or "(illeggibile)", cl.titolo, f"{w}×{h}", f"{cl.rect[0]}, {cl.rect[1]}", stato))
             if cl.hwnd in prima:
                 self.tv.selection_add(str(i))
         nomi = [m.nome for m in self.monitor]
         self.cb_mon.config(values=nomi)
         if self.v_mon.get() not in nomi:
             self.v_mon.set(nomi[0] if nomi else "")
-        if not self.app.d.client_exe:
+        if self.v_tutte.get():
+            self.l_stato.config(text=f"{len(self.clienti)} finestre in totale — attenzione: «Termina» vale per qualsiasi riga selezionata")
+        elif not self.clienti and self.n_titolo:
+            nomi = sorted({c.processo or "(illeggibile)" for c in self.n_titolo})
+            self.l_stato.config(text=f"Nessun client con processo «{self.app.d.client_exe or '—'}», ma {len(self.n_titolo)} "
+                                     f"finestre «METIN2» con processo: {', '.join(nomi)}")
+        elif not self.app.d.client_exe and not self.clienti:
             self.l_stato.config(text="Imposta il nome del processo (o premi «Rileva»)")
         else:
             bloccati = sum(c.non_risponde for c in self.clienti)

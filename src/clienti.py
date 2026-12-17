@@ -254,18 +254,38 @@ class Win32:
 # Operazioni di alto livello (indipendenti dal backend)
 # --------------------------------------------------------------------------------------
 
-def filtra(finestre, exe):
-    """Solo le finestre del processo indicato (nome del file, senza distinzione maiuscole/minuscole)."""
+def filtra(finestre, exe, titolo="METIN2"):
+    """Le finestre del processo indicato (nome del file, senza distinzione maiuscole/minuscole).
+    Se Windows non lascia leggere il nome del processo (client avviato come amministratore, protezioni anti-cheat),
+    ripiega sul titolo della finestra, ma solo per le finestre di cui il nome del processo e' illeggibile:
+    cosi' un browser con "metin2" nel titolo non viene mai scambiato per un client."""
     exe = (exe or "").strip().lower()
-    if not exe:
-        return []
-    return [c for c in finestre if c.processo.lower() == exe]
+    titolo = (titolo or "").strip().lower()
+    out = []
+    for c in finestre:
+        if exe and c.processo.lower() == exe:
+            out.append(c)
+        elif not c.processo and titolo and titolo in c.titolo.lower():
+            out.append(c)
+    return out
 
 
-def rileva_exe(finestre, titolo="metin2"):
-    """Nome del processo della finestra il cui titolo contiene `titolo`; None se non c'e' o se e' ambiguo."""
-    nomi = {c.processo for c in finestre if titolo.lower() in c.titolo.lower() and c.processo}
-    return nomi.pop() if len(nomi) == 1 else None
+def rileva_exe(finestre, titolo="metin2", escludi_pid=None):
+    """Nome del processo del client. Prima cerca le finestre il cui titolo e' ESATTAMENTE «METIN2» (cosi' non si
+    confonde con la suite stessa, un browser o una guida con "Metin2" nel titolo); poi quelle che lo contengono.
+    None se non c'e' o se resta ambiguo."""
+    t = titolo.lower()
+    for ok in (lambda c: c.titolo.strip().lower() == t, lambda c: t in c.titolo.lower()):
+        nomi = {c.processo for c in finestre if ok(c) and c.processo and c.pid != escludi_pid}
+        if len(nomi) == 1:
+            return nomi.pop()
+        if len(nomi) > 1 or any(ok(c) and not c.processo for c in finestre):
+            return None            # ambiguo, oppure c'e' un client con processo illeggibile: non indovinare
+    return None
+
+
+def finestre_titolo(finestre, titolo="metin2"):
+    return [c for c in finestre if titolo.lower() in c.titolo.lower()]
 
 
 def ordina(clienti, chiave):
