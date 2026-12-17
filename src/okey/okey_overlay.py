@@ -337,6 +337,10 @@ class Finestra:
                                    font=("Segoe UI", 8, "bold"))
         self.l_riquadri.pack(side="right", padx=(8, 0))
         self.l_riquadri.bind("<Button-1>", lambda e: self._tasto_marcatore())
+        self.l_spieg_tasto = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_VERDE, cursor="hand2",
+                                      font=("Segoe UI", 8, "bold"))
+        self.l_spieg_tasto.pack(side="right", padx=(8, 0))
+        self.l_spieg_tasto.bind("<Button-1>", lambda e: self._tasto_spiegazione())
         tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M riquadri · S spiegazione · Esc   ", bg=COL_PANEL,
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
@@ -445,6 +449,8 @@ class Finestra:
             pass
 
     def _mostra_stato_spiegazione(self):
+        self.l_spieg_tasto.config(text="SPIEGAZIONE: " + ("ON" if self.spieg_attiva else "OFF"),
+                                  fg=COL_VERDE if self.spieg_attiva else COL_MUTO)
         if self.spieg_attiva:
             self.l_spieg_stato.config(text="S · nascondi")
             self.spieg.deiconify()

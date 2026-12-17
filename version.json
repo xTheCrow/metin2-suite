@@ -1,9 +1,9 @@
 {
-  "versione": "1.8.0",
+  "versione": "1.8.1",
   "zip": "metin2_suite_update.zip",
-  "sha256": "6929277686aad9be496a0a7f3fd5e15a311ceb4d4d96b3042b30bd9b7bd9fea0",
+  "sha256": "22befa36bcc6e4e47ddbed8e6621a101663fd289d1b7aadc54f9866017a466c7",
   "novita": [
-    "Okey: modulo Spiegazione sotto il pannello (perche' questa mossa e non le altre, tasto S)"
+    "Okey: scritta cliccabile SPIEGAZIONE ON/OFF"
   ],
   "richiede_installa": false
 }
