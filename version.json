@@ -1,9 +1,9 @@
 {
-  "versione": "1.6.0",
+  "versione": "1.7.0",
   "zip": "metin2_suite_update.zip",
-  "sha256": "061b081d9cba327bdf51c567473c491c22a6337c846ed7ca056bff492108c03c",
+  "sha256": "5c2981b7b4f22708f5b5d282336cbf3522b6461c720f705177d0f9c6210b0a0e",
   "novita": [
-    "Nuova scheda Ventaglio (angolo, margine, passo, spunte, ripristina, cornice sul client); modulo finestre_win"
+    "Client e Ventaglio unificati in un'unica scheda Client: cascata da un angolo, ripristino, ordine manuale, cornice sul client, schema schermi"
   ],
   "richiede_installa": false
 }

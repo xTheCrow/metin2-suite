@@ -53,20 +53,13 @@ def layout_griglia(sizes, area, forza_colonne=None):
     return [(int(round(x0 + (i % cols) * sx)), int(round(y0 + (i // cols) * sy))) for i in range(n)]
 
 
-def layout_cascata(sizes, area, scarto=32):
-    """Cascata dall'angolo in alto a sinistra; lo scarto si riduce da solo se non entra."""
-    n = len(sizes)
-    if n == 0:
-        return []
-    ax, ay, aw, ah = area
-    W = max(s[0] for s in sizes)
-    H = max(s[1] for s in sizes)
-    if n > 1:
-        scarto = min(scarto, max(0, (aw - W) / (n - 1)), max(0, (ah - H) / (n - 1)))
-    return [(int(round(ax + i * scarto)), int(round(ay + i * scarto))) for i in range(n)]
+def layout_cascata(sizes, area, angolo="alto-sx", margine=(0, 0), passo=(45, 50)):
+    """Cascata da un angolo dello schermo, con margine e passo (x, y); il passo si riduce se non entrano tutte."""
+    from ventaglio import calcola
+    return calcola(sizes, area, angolo, margine, passo)[0]
 
 
-def layout_ventaglio(sizes, area, arco=40):
+def layout_ventaglio(sizes, area, arco=40):  # fila ad arco (le laterali piu' in basso)
     """Una fila orizzontale sovrapposta, con la finestra centrale piu' in alto e le laterali piu' in basso
     (come le carte in mano): si vede sempre una striscia di ognuna."""
     n = len(sizes)
@@ -303,6 +296,18 @@ class Win32:
             self.u.ShowWindow(hwnd, self.SW_RESTORE)
         self.u.SetForegroundWindow(hwnd)
 
+    def bordi_visibili(self, hwnd):
+        """Rettangolo (x, y, w, h) della finestra senza i bordi invisibili di Windows 10/11 (per disegnarvi una cornice)."""
+        r = self.wt.RECT()
+        try:
+            if self.ct.windll.dwmapi.DwmGetWindowAttribute(self.wt.HWND(hwnd), 9, self.ct.byref(r), self.ct.sizeof(r)) == 0:
+                return r.left, r.top, r.right - r.left, r.bottom - r.top
+        except Exception:
+            pass
+        if self.u.GetWindowRect(hwnd, self.ct.byref(r)):
+            return r.left, r.top, r.right - r.left, r.bottom - r.top
+        return None
+
     def finestra_attiva(self):
         return self.u.GetForegroundWindow() or 0
 
@@ -368,7 +373,10 @@ def finestre_titolo(finestre, titolo="metin2"):
     return [c for c in finestre if titolo.lower() in c.titolo.lower()]
 
 
-def ordina(clienti, chiave):
+def ordina(clienti, chiave, manuale=()):
+    if chiave == "Manuale":                        # l'ordine scelto con le frecce; i nuovi in coda per apertura
+        pos = {h: i for i, h in enumerate(manuale)}
+        return sorted(clienti, key=lambda c: (pos.get(c.hwnd, len(pos)), c.avvio, c.pid))
     if chiave == "Apertura":
         return sorted(clienti, key=lambda c: (c.avvio, c.pid))
     if chiave == "PID":
@@ -386,28 +394,75 @@ def _err(r):
     return r[1] if isinstance(r, tuple) else 0
 
 
-def disponi(backend, clienti, nome_layout, area, scarto=44):
+def file_posizioni():
+    base = os.environ.get("M2S_DATA") or os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Metin2Suite")
+    os.makedirs(base, exist_ok=True)
+    return os.path.join(base, "ventaglio_prima.json")
+
+
+def salva_posizioni(clienti):
+    """Memorizza dove sono le finestre adesso, per poterle rimettere con ripristina_posizioni()."""
+    import json
+    try:
+        with open(file_posizioni(), "w", encoding="utf-8") as f:
+            json.dump({str(c.hwnd): [c.rect[0], c.rect[1]] for c in clienti}, f)
+    except OSError:
+        pass
+
+
+def ripristina_posizioni(backend):
+    """Rimette le finestre dove erano prima dell'ultima disposizione. Restituisce (rimesse, rifiutate, salvate)."""
+    import json
+    try:
+        with open(file_posizioni(), encoding="utf-8") as f:
+            prima = json.load(f)
+    except (OSError, ValueError):
+        return 0, 0, 0
+    vive = {c.hwnd for c in backend.elenco()}
+    rimesse = rifiutate = 0
+    for h, (x, y) in prima.items():
+        if int(h) not in vive:
+            continue
+        if _ok(backend.sposta(int(h), x, y, in_primo_piano=False)):
+            rimesse += 1
+        else:
+            rifiutate += 1
+    return rimesse, rifiutate, len(prima)
+
+
+def disponi(backend, clienti, nome_layout, area, opz=None):
     """Sposta (senza ridimensionare) le finestre secondo il layout. Prima riporta a dimensione normale quelle
-    minimizzate o massimizzate e rilegge la loro dimensione. Restituisce [(client, (x, y), ok, errore)]."""
+    minimizzate o massimizzate e rilegge la loro dimensione, e salva le posizioni di partenza (per Ripristina).
+    opz: angolo, margine, passo (per la cascata) e davanti = "ultimo" | "primo" (quale finestra sta in cima:
+    con "primo" restano scoperte le barre in basso, con "ultimo" quelle del titolo).
+    Restituisce [(client, (x, y), ok, errore)]."""
+    opz = opz or {}
     prepara = getattr(backend, "prepara", None)
     if prepara:
         for c in clienti:
             r = prepara(c.hwnd)
             if r:
                 c.rect, c.minimizzata = r, False
+    salva_posizioni(clienti)
     sizes = [c.dim for c in clienti]
-    f = LAYOUT[nome_layout]
-    pos = f(sizes, area, scarto) if nome_layout == "Cascata" else f(sizes, area)
+    if nome_layout == "Cascata":
+        pos = layout_cascata(sizes, area, opz.get("angolo", "alto-sx"), opz.get("margine", (0, 0)),
+                             opz.get("passo", (45, 50)))
+    else:
+        pos = LAYOUT[nome_layout](sizes, area)
     esiti = []
     for c, (x, y) in zip(clienti, pos):
         r = backend.sposta(c.hwnd, x, y, in_primo_piano=False)
         esiti.append((c, (x, y), _ok(r), _err(r)))
-    # seconda passata, a spostamenti finiti: ordine di sovrapposizione deterministico (il primo sotto, l'ultimo sopra)
+    # seconda passata, a spostamenti finiti: ordine di sovrapposizione deterministico
     alza = getattr(backend, "porta_in_cima", None)
     if alza:
         import time
         time.sleep(0.25)
-        for c, _p, _ok_, _e in esiti:
+        ordine = [e[0] for e in esiti]
+        if nome_layout == "Cascata" and opz.get("davanti") == "primo":
+            ordine.reverse()                      # il primo (nell'angolo) resta davanti a tutti
+        for c in ordine:
             if not c.non_risponde:
                 alza(c.hwnd)
     return esiti

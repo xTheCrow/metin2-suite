@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.6.0"
+VERSIONE = "1.7.0"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -148,7 +148,7 @@ class Dati:
         self.ventaglio_margine = [0, 0]                  # distanza dal bordo dello schermo (x, y)
         self.ventaglio_passo = [45, 50]                  # spostamento tra un client e il successivo
         self.client_exe = ""                             # nome del processo dei client Metin2
-        self.client_layout, self.client_ordine, self.client_scarto = "Griglia", "Apertura", 44
+        self.client_layout, self.client_ordine, self.client_davanti = "Cascata", "Apertura", "ultimo"
         self.end = {}                    # "id|dungeon" -> timestamp di scadenza
         self.suono = True
         self.pre = 0                     # minuti di preavviso
@@ -182,12 +182,7 @@ class Dati:
             self.client_exe = str(d.get("client_exe", self.client_exe))
             self.client_layout = d.get("client_layout", self.client_layout)
             self.client_ordine = d.get("client_ordine", self.client_ordine)
-            try:
-                self.client_scarto = max(0, min(200, int(d.get("client_scarto", 44))))
-                if self.client_scarto == 32:               # vecchio valore predefinito: le barre del titolo si toccavano
-                    self.client_scarto = 44
-            except (TypeError, ValueError):
-                self.client_scarto = 44
+            self.client_davanti = d.get("client_davanti") if d.get("client_davanti") in ("ultimo", "primo") else "ultimo"
             self.dur.update(d.get("dur", {}))
             self.end = {k: float(v) for k, v in d.get("end", {}).items()}
             self.suono = bool(d.get("suono", True))
@@ -209,7 +204,7 @@ class Dati:
                            "okey_target": self.okey_target, "okey_soglia": self.okey_soglia, "repo": self.repo,
                            "ventaglio_angolo": self.ventaglio_angolo, "ventaglio_margine": self.ventaglio_margine,
                            "ventaglio_passo": self.ventaglio_passo, "client_exe": self.client_exe, "client_layout": self.client_layout,
-                           "client_ordine": self.client_ordine, "client_scarto": self.client_scarto}, f)
+                           "client_ordine": self.client_ordine, "client_davanti": self.client_davanti}, f)
             os.replace(tmp, FILE_DATI)
         except Exception:
             pass
@@ -497,7 +492,7 @@ class App:
         return b
 
     # -- guscio con le schede ---------------------------------------------------
-    PAGINE = ("Timer", "Okey", "Yutnori", "Alerts", "Client", "Ventaglio")        # "Pesca" nascosta (lettura OCR da rifare)
+    PAGINE = ("Timer", "Okey", "Yutnori", "Alerts", "Client")        # "Pesca" nascosta (lettura OCR da rifare)
 
     def _shell(self):
         k = self.k
@@ -524,7 +519,6 @@ class App:
         for n in ("Okey", "Yutnori", "Alerts"):
             self._pagina_helper(n)
         self._pagina_client()
-        self._pagina_ventaglio()
         self.vai(self.pagina)
 
     def _pagina_client(self):
@@ -536,22 +530,13 @@ class App:
             tk.Label(self.pag["Client"], text=f"Scheda Client non disponibile: {ex}", bg=BG, fg=MUTED,
                      font=self.f_ui).pack(padx=22, pady=22)
 
-    def _pagina_ventaglio(self):
-        import ventaglio_ui
-        col = {n: globals()[n] for n in ("BG", "SURF", "SURF2", "LINE", "ACC", "ACC_TXT", "TXT", "MUTED", "DIM", "OK", "WARN")}
-        try:
-            self.scheda_ventaglio = ventaglio_ui.SchedaVentaglio(self.pag["Ventaglio"], self, col,
-                                                                 getattr(self, "backend_clienti", None))
-        except Exception as ex:
-            tk.Label(self.pag["Ventaglio"], text=f"Scheda Ventaglio non disponibile: {ex}", bg=BG, fg=MUTED,
-                     font=self.f_ui).pack(padx=22, pady=22)
-
     def vai(self, nome):
-        if getattr(self, "pagina", None) == "Ventaglio" and nome != "Ventaglio" and hasattr(self, "scheda_ventaglio"):
-            self.scheda_ventaglio._cornice(None)             # niente cornice sullo schermo fuori dalla scheda
+        if getattr(self, "pagina", None) == "Client" and nome != "Client" and hasattr(self, "scheda_client"):
+            try:
+                self.scheda_client.nascondi_cornice()            # niente cornice sullo schermo fuori dalla scheda
+            except Exception:
+                pass
         self.pagina = nome
-        if nome == "Ventaglio" and hasattr(self, "scheda_ventaglio") and getattr(self.scheda_ventaglio, "backend", None):
-            self.scheda_ventaglio.aggiorna()
         for n, f in self.pag.items():
             f.pack_forget()
         self.pag[nome].pack(fill="both", expand=True)
