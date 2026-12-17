@@ -282,6 +282,12 @@ class Win32:
         # HWND_TOP = 0: in cima; chiamando in ordine, le ultime restano sopra
         return self._esito(self.u.SetWindowPos(hwnd, 0, int(x), int(y), 0, 0, flag))
 
+    def porta_in_cima(self, hwnd):
+        """Alza la finestra in cima allo z-order, in modo sincrono (senza attivarla): chiamata in ordine sulle
+        finestre, l'ultima resta sopra. Lo spostamento asincrono non garantisce l'ordine tra processi diversi."""
+        flag = self.SWP_NOSIZE | 0x2 | self.SWP_NOACTIVATE            # SWP_NOMOVE = 0x2
+        return self._esito(self.u.SetWindowPos(hwnd, 0, 0, 0, 0, 0, flag))
+
     def minimizza(self, hwnd):
         self.ct.set_last_error(0)
         self.u.ShowWindow(hwnd, self.SW_FORCEMINIMIZE)
@@ -380,7 +386,7 @@ def _err(r):
     return r[1] if isinstance(r, tuple) else 0
 
 
-def disponi(backend, clienti, nome_layout, area, scarto=32):
+def disponi(backend, clienti, nome_layout, area, scarto=44):
     """Sposta (senza ridimensionare) le finestre secondo il layout. Prima riporta a dimensione normale quelle
     minimizzate o massimizzate e rilegge la loro dimensione. Restituisce [(client, (x, y), ok, errore)]."""
     prepara = getattr(backend, "prepara", None)
@@ -394,8 +400,16 @@ def disponi(backend, clienti, nome_layout, area, scarto=32):
     pos = f(sizes, area, scarto) if nome_layout == "Cascata" else f(sizes, area)
     esiti = []
     for c, (x, y) in zip(clienti, pos):
-        r = backend.sposta(c.hwnd, x, y)
+        r = backend.sposta(c.hwnd, x, y, in_primo_piano=False)
         esiti.append((c, (x, y), _ok(r), _err(r)))
+    # seconda passata, a spostamenti finiti: ordine di sovrapposizione deterministico (il primo sotto, l'ultimo sopra)
+    alza = getattr(backend, "porta_in_cima", None)
+    if alza:
+        import time
+        time.sleep(0.25)
+        for c, _p, _ok_, _e in esiti:
+            if not c.non_risponde:
+                alza(c.hwnd)
     return esiti
 
 

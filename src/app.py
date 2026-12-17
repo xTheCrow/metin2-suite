@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.5.5"
+VERSIONE = "1.5.6"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -145,7 +145,7 @@ class Dati:
         self.okey_soglia = 20                            # % per la modalita' dinamica
         self.repo = ""                                   # "utente/repo" GitHub da cui aggiornare
         self.client_exe = ""                             # nome del processo dei client Metin2
-        self.client_layout, self.client_ordine, self.client_scarto = "Griglia", "Apertura", 32
+        self.client_layout, self.client_ordine, self.client_scarto = "Griglia", "Apertura", 44
         self.end = {}                    # "id|dungeon" -> timestamp di scadenza
         self.suono = True
         self.pre = 0                     # minuti di preavviso
@@ -171,9 +171,11 @@ class Dati:
             self.client_layout = d.get("client_layout", self.client_layout)
             self.client_ordine = d.get("client_ordine", self.client_ordine)
             try:
-                self.client_scarto = max(0, min(200, int(d.get("client_scarto", 32))))
+                self.client_scarto = max(0, min(200, int(d.get("client_scarto", 44))))
+                if self.client_scarto == 32:               # vecchio valore predefinito: le barre del titolo si toccavano
+                    self.client_scarto = 44
             except (TypeError, ValueError):
-                self.client_scarto = 32
+                self.client_scarto = 44
             self.dur.update(d.get("dur", {}))
             self.end = {k: float(v) for k, v in d.get("end", {}).items()}
             self.suono = bool(d.get("suono", True))

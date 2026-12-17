@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.5",
+  "versione": "1.5.6",
   "zip": "metin2_suite_update.zip",
-  "sha256": "9e7dd5b0cffb731e20baeb96dd6c6d3b43e8640f7cbd38f3f411b0166387c104",
+  "sha256": "0049c010f208a9079d782bacc9bd2dd7473cca269c102f359eb2c5a63890ebac",
   "novita": [
-    "Client: rileva i client avviati come amministratore e avvisa subito"
+    "Client: ordine di sovrapposizione corretto nella cascata, scarto piu' ampio (44 px)"
   ],
   "richiede_installa": false
 }
