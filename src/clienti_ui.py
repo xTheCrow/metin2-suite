@@ -424,7 +424,7 @@ class SchedaClient:
         sp = 4
         for b, (bx, by, bw, bh) in zip(barre, [(x, y, w, sp), (x, y + h - sp, w, sp), (x, y + sp, sp, h - 2 * sp),
                                                (x + w - sp, y + sp, sp, h - 2 * sp)]):
-            b.geometry(f"{max(1, bw)}x{max(1, bh)}{bx:+d}{by:+d}")
+            b.geometry(f"{max(1, bw)}x{max(1, bh)}+{bx}+{by}")
             b.deiconify()
             if not b._pronta:
                 self._passa_i_click(b)

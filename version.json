@@ -1,9 +1,9 @@
 {
-  "versione": "1.7.0",
+  "versione": "1.7.1",
   "zip": "metin2_suite_update.zip",
-  "sha256": "5c2981b7b4f22708f5b5d282336cbf3522b6461c720f705177d0f9c6210b0a0e",
+  "sha256": "ff3c6e1a356e432f0f8f5fbd23f207707b5194bb2604e392598f0e2357978326",
   "novita": [
-    "Client e Ventaglio unificati in un'unica scheda Client: cascata da un angolo, ripristino, ordine manuale, cornice sul client, schema schermi"
+    "Corretto: cornice e riquadri sullo schermo sbagliati sul monitor a sinistra (coordinate negative)"
   ],
   "richiede_installa": false
 }

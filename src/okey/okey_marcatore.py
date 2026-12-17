@@ -79,7 +79,7 @@ class Marcatore:
             self.finestre.append(w)
         for w, (x, y, ww, hh) in zip(self.finestre, lista):
             w.configure(bg=colore)
-            w.geometry(f"{ww}x{hh}{x:+d}{y:+d}")
+            w.geometry(f"{ww}x{hh}+{x}+{y}")
             w.deiconify()
             if not w._pronta:
                 self._passa_i_click(w)
@@ -126,7 +126,7 @@ class Banner:
             self._crea()
         self.testo.config(text=testo, bg=sfondo, fg=testo_col)
         self.w.configure(bg=sfondo)
-        self.w.geometry(f"{w_tot}x{self.ALTEZZA}{x:+d}{y:+d}")
+        self.w.geometry(f"{w_tot}x{self.ALTEZZA}+{x}+{y}")
         self.w.deiconify()
         if not self._pronta:
             Marcatore._passa_i_click(self.w)
