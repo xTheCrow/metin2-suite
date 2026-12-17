@@ -1,0 +1,258 @@
+"""Scheda «Client» della suite: elenco dei client Metin2 aperti, terminazione, disposizione delle finestre."""
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+import clienti as C
+
+AGGIORNA_MS = 2000
+
+
+class SchedaClient:
+    def __init__(self, parent, app, col, backend=None):
+        """col: dict con i colori del tema (BG, SURF, SURF2, LINE, ACC, ACC_TXT, TXT, MUTED, DIM, OK, WARN)."""
+        self.app, self.c, self.k = app, col, app.k
+        self.root = app.root
+        self.backend = backend if backend is not None else C.crea_backend()
+        self.clienti = []
+        self.monitor = []
+        k, c = self.k, col
+        px = int(22 * k)
+        self.p = parent
+
+        top = tk.Frame(parent, bg=c["BG"])
+        top.pack(fill="x", padx=px, pady=(int(18 * k), 0))
+        tt = tk.Frame(top, bg=c["BG"])
+        tt.pack(side="left")
+        tk.Label(tt, text="Client Metin2", bg=c["BG"], fg=c["TXT"], font=app.f_title).pack(anchor="w")
+        tk.Label(tt, text="Trova i client aperti, chiudi quelli bloccati e mettili in ordine sullo schermo",
+                 bg=c["BG"], fg=c["MUTED"], font=app.f_small).pack(anchor="w")
+        self.l_stato = tk.Label(top, text="", bg=c["BG"], fg=c["MUTED"], font=app.f_small)
+        self.l_stato.pack(side="right")
+
+        if self.backend is None:
+            tk.Label(parent, text="Questa funzione è disponibile solo su Windows.", bg=c["BG"], fg=c["MUTED"],
+                     font=app.f_ui).pack(anchor="w", padx=px, pady=int(24 * k))
+            return
+
+        # -- riconoscimento -------------------------------------------------------------
+        rr = tk.Frame(parent, bg=c["BG"])
+        rr.pack(fill="x", padx=px, pady=(int(14 * k), 0))
+        tk.Label(rr, text="Processo del client:", bg=c["BG"], fg=c["TXT"], font=app.f_ui_b).pack(side="left")
+        self.v_exe = tk.StringVar(value=app.d.client_exe)
+        e = tk.Entry(rr, textvariable=self.v_exe, width=22, font=app.f_ui, bg=c["SURF"], fg=c["TXT"],
+                     insertbackground=c["TXT"], relief="flat", highlightthickness=1, highlightbackground=c["LINE"])
+        e.pack(side="left", padx=int(8 * k), ipady=int(3 * k))
+        e.bind("<Return>", lambda _e: self._cambia_exe())
+        e.bind("<FocusOut>", lambda _e: self._cambia_exe())
+        app._chip(rr, "Rileva dalla finestra METIN2", self.rileva).pack(side="left")
+        tk.Label(rr, text="(es. il nome .exe del client: lo trova da solo se c'è una finestra «METIN2» aperta)",
+                 bg=c["BG"], fg=c["DIM"], font=app.f_small).pack(side="left", padx=int(10 * k))
+
+        # -- elenco ---------------------------------------------------------------------
+        st = ttk.Style()
+        st.configure("Cl.Treeview", background=c["SURF"], fieldbackground=c["SURF"], foreground=c["TXT"],
+                     rowheight=int(24 * k), borderwidth=0, font=app.f_ui)
+        st.configure("Cl.Treeview.Heading", background=c["SURF2"], foreground=c["MUTED"], font=app.f_cap,
+                     relief="flat")
+        st.map("Cl.Treeview", background=[("selected", c["ACC"])], foreground=[("selected", c["ACC_TXT"])])
+        box = tk.Frame(parent, bg=c["SURF"], highlightthickness=1, highlightbackground=c["LINE"])
+        box.pack(fill="both", expand=True, padx=px, pady=(int(12 * k), 0))
+        cols = ("n", "pid", "titolo", "dim", "pos", "stato")
+        self.tv = ttk.Treeview(box, columns=cols, show="headings", style="Cl.Treeview", selectmode="extended",
+                               height=9)
+        for cid, nome, w, anc in (("n", "#", 40, "center"), ("pid", "PID", 80, "center"),
+                                  ("titolo", "Finestra", 220, "w"), ("dim", "Dimensione", 110, "center"),
+                                  ("pos", "Posizione", 110, "center"), ("stato", "Stato", 140, "w")):
+            self.tv.heading(cid, text=nome)
+            self.tv.column(cid, width=int(w * k), anchor=anc, stretch=(cid == "titolo"))
+        self.tv.tag_configure("hung", foreground=c["WARN"])
+        self.tv.tag_configure("min", foreground=c["DIM"])
+        vs = ttk.Scrollbar(box, orient="vertical", command=self.tv.yview)
+        self.tv.configure(yscrollcommand=vs.set)
+        self.tv.pack(side="left", fill="both", expand=True)
+        vs.pack(side="right", fill="y")
+        self.tv.bind("<Double-1>", lambda _e: self.primo_piano())
+
+        # -- azioni sui client ----------------------------------------------------------
+        ra = tk.Frame(parent, bg=c["BG"])
+        ra.pack(fill="x", padx=px, pady=(int(10 * k), 0))
+        for testo, cmd in (("⟳  Aggiorna", self.aggiorna), ("Porta in primo piano", self.primo_piano),
+                           ("Minimizza tutti", self.minimizza_tutti), ("Ripristina tutti", self.ripristina_tutti)):
+            app._chip(ra, testo, cmd).pack(side="left", padx=(0, int(6 * k)))
+        b = app._chip(ra, "✕  Termina selezionati", self.termina)
+        b.config(fg=c["WARN"])
+        b.pack(side="right")
+
+        # -- disposizione ---------------------------------------------------------------
+        carta = tk.Frame(parent, bg=c["SURF"], highlightthickness=1, highlightbackground=c["LINE"])
+        carta.pack(fill="x", padx=px, pady=(int(12 * k), int(14 * k)))
+        tk.Frame(carta, bg=c["ACC"], width=int(4 * k)).pack(side="left", fill="y")
+        cc = tk.Frame(carta, bg=c["SURF"])
+        cc.pack(side="left", fill="x", expand=True, padx=int(16 * k), pady=int(10 * k))
+        tk.Label(cc, text="METTI IN ORDINE", bg=c["SURF"], fg=c["MUTED"], font=app.f_cap).pack(anchor="w")
+        r1 = tk.Frame(cc, bg=c["SURF"])
+        r1.pack(fill="x", pady=(int(6 * k), 0))
+        self.v_lay = tk.StringVar(value=app.d.client_layout if app.d.client_layout in C.LAYOUT else "Griglia")
+        self.v_ord = tk.StringVar(value=app.d.client_ordine)
+        self.v_mon = tk.StringVar()
+        self.v_scarto = tk.StringVar(value=str(app.d.client_scarto))
+        self._combo(r1, "Disposizione", self.v_lay, list(C.LAYOUT))
+        self._combo(r1, "Ordine", self.v_ord, ["Apertura", "PID", "Posizione"])
+        self.cb_mon = self._combo(r1, "Schermo", self.v_mon, [], larghezza=22)
+        tk.Label(r1, text="Scarto cascata", bg=c["SURF"], fg=c["MUTED"], font=app.f_small).pack(side="left", padx=(int(8 * k), 4))
+        sp = tk.Spinbox(r1, from_=0, to=200, width=4, textvariable=self.v_scarto, font=app.f_ui_b, bg=c["SURF"],
+                        fg=c["TXT"], buttonbackground=c["SURF"], relief="flat", justify="center")
+        sp.pack(side="left")
+        sp.bind("<FocusOut>", lambda _e: self._salva_opz())
+        r2 = tk.Frame(cc, bg=c["SURF"])
+        r2.pack(fill="x", pady=(int(8 * k), 0))
+        app._chip(r2, "▦  Disponi", self.disponi, primario=True).pack(side="left")
+        self.l_nota = tk.Label(r2, text="", bg=c["SURF"], fg=c["MUTED"], font=app.f_small, justify="left",
+                               wraplength=int(640 * k))
+        self.l_nota.pack(side="left", padx=int(12 * k))
+
+        self.aggiorna()
+        self._tick()
+
+    # -- utilita' ------------------------------------------------------------------------
+    def _combo(self, parent, etichetta, var, valori, larghezza=11):
+        c, app = self.c, self.app
+        tk.Label(parent, text=etichetta, bg=c["SURF"], fg=c["MUTED"], font=app.f_small).pack(
+            side="left", padx=(0, 4))
+        cb = ttk.Combobox(parent, textvariable=var, values=valori, state="readonly", width=larghezza, font=app.f_ui)
+        cb.pack(side="left", padx=(0, int(10 * self.k)))
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._salva_opz())
+        return cb
+
+    def _salva_opz(self):
+        d = self.app.d
+        d.client_layout, d.client_ordine = self.v_lay.get(), self.v_ord.get()
+        try:
+            d.client_scarto = max(0, min(200, int(self.v_scarto.get())))
+        except ValueError:
+            pass
+        self.v_scarto.set(str(d.client_scarto))
+        d.salva()
+
+    def _cambia_exe(self):
+        v = self.v_exe.get().strip()
+        if v != self.app.d.client_exe:
+            self.app.d.client_exe = v
+            self.app.d.salva()
+            self.aggiorna()
+
+    def _tick(self):
+        try:
+            if self.app.pagina == "Client":
+                self.aggiorna(silenzioso=True)
+        finally:
+            self.root.after(AGGIORNA_MS, self._tick)
+
+    def _selezionati(self):
+        sel = {int(i) for i in self.tv.selection()}
+        return [c for i, c in enumerate(self.clienti) if i in sel]
+
+    # -- azioni -------------------------------------------------------------------------
+    def rileva(self):
+        exe = C.rileva_exe(self.backend.elenco())
+        if exe:
+            self.v_exe.set(exe)
+            self._cambia_exe()
+            self.l_stato.config(text=f"Processo rilevato: {exe}")
+        else:
+            self.l_stato.config(text="Nessuna finestra «METIN2» (o più processi diversi): scrivi il nome a mano")
+
+    def aggiorna(self, silenzioso=False):
+        if self.backend is None:
+            return
+        try:
+            tutte = self.backend.elenco()
+            self.monitor = self.backend.monitor()
+        except Exception as ex:
+            self.l_stato.config(text=f"Errore nella lettura delle finestre: {ex}")
+            return
+        # mantiene la selezione (per handle) tra un aggiornamento e l'altro
+        prima = {c.hwnd for c in self._selezionati()}
+        self.clienti = C.ordina(C.filtra(tutte, self.app.d.client_exe), self.v_ord.get())
+        self.tv.delete(*self.tv.get_children())
+        for i, cl in enumerate(self.clienti):
+            stato = "Non risponde" if cl.non_risponde else ("Minimizzata" if cl.minimizzata else "OK")
+            tag = ("hung",) if cl.non_risponde else (("min",) if cl.minimizzata else ())
+            w, h = cl.dim
+            self.tv.insert("", "end", iid=str(i), tags=tag,
+                           values=(i + 1, cl.pid, cl.titolo, f"{w}×{h}", f"{cl.rect[0]}, {cl.rect[1]}", stato))
+            if cl.hwnd in prima:
+                self.tv.selection_add(str(i))
+        nomi = [m.nome for m in self.monitor]
+        self.cb_mon.config(values=nomi)
+        if self.v_mon.get() not in nomi:
+            self.v_mon.set(nomi[0] if nomi else "")
+        if not self.app.d.client_exe:
+            self.l_stato.config(text="Imposta il nome del processo (o premi «Rileva»)")
+        else:
+            bloccati = sum(c.non_risponde for c in self.clienti)
+            self.l_stato.config(text=f"{len(self.clienti)} client" + (f"  ·  {bloccati} non risponde" if bloccati else ""))
+
+    def primo_piano(self):
+        sel = self._selezionati()
+        if sel:
+            self.backend.primo_piano(sel[0].hwnd)
+
+    def minimizza_tutti(self):
+        for c in self.clienti:
+            self.backend.minimizza(c.hwnd)
+        self.aggiorna()
+
+    def ripristina_tutti(self):
+        for c in self.clienti:
+            self.backend.ripristina(c.hwnd)
+        self.aggiorna()
+
+    def termina(self):
+        sel = self._selezionati()
+        if not sel:
+            messagebox.showinfo("Termina", "Seleziona prima uno o più client dall'elenco.", parent=self.root)
+            return
+        righe = "\n".join(f"• PID {c.pid} — {c.processo} — «{c.titolo}»" + ("  (non risponde)" if c.non_risponde else "")
+                          for c in sel)
+        if not messagebox.askyesno("Termina processo",
+                                   f"Terminare {'questo client' if len(sel) == 1 else f'questi {len(sel)} client'}?\n\n"
+                                   f"{righe}\n\nIl processo viene chiuso subito, senza salvare.",
+                                   icon="warning", parent=self.root):
+            return
+        falliti = [c for c in sel if not self.backend.termina(c.pid)]
+        self.aggiorna()
+        if falliti:
+            messagebox.showerror("Termina", "Non sono riuscito a terminare: " +
+                                 ", ".join(f"PID {c.pid}" for c in falliti) +
+                                 "\n(se il gioco è avviato come amministratore, avvia anche la suite come amministratore)",
+                                 parent=self.root)
+
+    def disponi(self):
+        self._salva_opz()
+        sel = self._selezionati()
+        gruppo = C.ordina(sel if sel else self.clienti, self.v_ord.get())
+        if not gruppo:
+            self.l_nota.config(text="Nessun client da disporre.")
+            return
+        mon = next((m for m in self.monitor if m.nome == self.v_mon.get()), None) or (self.monitor[0] if self.monitor else None)
+        if mon is None:
+            self.l_nota.config(text="Non riesco a leggere l'area dello schermo.")
+            return
+        esiti = C.disponi(self.backend, gruppo, self.v_lay.get(), mon.area, self.app.d.client_scarto)
+        ko = sum(1 for _c, _p, ok in esiti if not ok)
+        sov = self._sovrapposte(esiti)
+        self.l_nota.config(text=f"{len(esiti)} finestre disposte ({self.v_lay.get()}, {mon.nome})."
+                                + (f" Alcune si sovrappongono: la dimensione dei client è fissa e non entrano tutte." if sov else "")
+                                + (f" {ko} non spostate (permessi?)." if ko else ""))
+        self.aggiorna()
+
+    @staticmethod
+    def _sovrapposte(esiti):
+        r = [(p[0], p[1], p[0] + c.dim[0], p[1] + c.dim[1]) for c, p, _ in esiti]
+        for i in range(len(r)):
+            for j in range(i + 1, len(r)):
+                a, b = r[i], r[j]
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    return True
+        return False

@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.4.6"
+VERSIONE = "1.5.0"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -144,6 +144,8 @@ class Dati:
         self.okey_target = "argento"
         self.okey_soglia = 20                            # % per la modalita' dinamica
         self.repo = ""                                   # "utente/repo" GitHub da cui aggiornare
+        self.client_exe = ""                             # nome del processo dei client Metin2
+        self.client_layout, self.client_ordine, self.client_scarto = "Griglia", "Apertura", 32
         self.end = {}                    # "id|dungeon" -> timestamp di scadenza
         self.suono = True
         self.pre = 0                     # minuti di preavviso
@@ -165,6 +167,13 @@ class Dati:
             except (TypeError, ValueError):
                 self.okey_soglia = 20
             self.repo = d.get("repo", self.repo)
+            self.client_exe = str(d.get("client_exe", self.client_exe))
+            self.client_layout = d.get("client_layout", self.client_layout)
+            self.client_ordine = d.get("client_ordine", self.client_ordine)
+            try:
+                self.client_scarto = max(0, min(200, int(d.get("client_scarto", 32))))
+            except (TypeError, ValueError):
+                self.client_scarto = 32
             self.dur.update(d.get("dur", {}))
             self.end = {k: float(v) for k, v in d.get("end", {}).items()}
             self.suono = bool(d.get("suono", True))
@@ -183,7 +192,9 @@ class Dati:
                 json.dump({"chars": self.chars, "dur": self.dur, "end": self.end,
                            "suono": self.suono, "pre": self.pre, "nid": self.nid,
                            "tema": self.tema, "cols": self.cols, "ncol": self.ncol,
-                           "okey_target": self.okey_target, "okey_soglia": self.okey_soglia, "repo": self.repo}, f)
+                           "okey_target": self.okey_target, "okey_soglia": self.okey_soglia, "repo": self.repo,
+                           "client_exe": self.client_exe, "client_layout": self.client_layout,
+                           "client_ordine": self.client_ordine, "client_scarto": self.client_scarto}, f)
             os.replace(tmp, FILE_DATI)
         except Exception:
             pass
@@ -471,7 +482,7 @@ class App:
         return b
 
     # -- guscio con le schede ---------------------------------------------------
-    PAGINE = ("Timer", "Okey", "Yutnori", "Alerts")        # "Pesca" nascosta (lettura OCR da rifare)
+    PAGINE = ("Timer", "Okey", "Yutnori", "Alerts", "Client")        # "Pesca" nascosta (lettura OCR da rifare)
 
     def _shell(self):
         k = self.k
@@ -497,7 +508,17 @@ class App:
         self.pag = {n: tk.Frame(self.corpo, bg=BG) for n in self.PAGINE}
         for n in ("Okey", "Yutnori", "Alerts"):
             self._pagina_helper(n)
+        self._pagina_client()
         self.vai(self.pagina)
+
+    def _pagina_client(self):
+        import clienti_ui
+        col = {n: globals()[n] for n in ("BG", "SURF", "SURF2", "LINE", "ACC", "ACC_TXT", "TXT", "MUTED", "DIM", "OK", "WARN")}
+        try:
+            self.scheda_client = clienti_ui.SchedaClient(self.pag["Client"], self, col, getattr(self, "backend_clienti", None))
+        except Exception as ex:                      # la scheda non deve mai impedire l'avvio della suite
+            tk.Label(self.pag["Client"], text=f"Scheda Client non disponibile: {ex}", bg=BG, fg=MUTED,
+                     font=self.f_ui).pack(padx=22, pady=22)
 
     def vai(self, nome):
         self.pagina = nome

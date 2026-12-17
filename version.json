@@ -1,9 +1,9 @@
 {
-  "versione": "1.4.6",
+  "versione": "1.5.0",
   "zip": "metin2_suite_update.zip",
-  "sha256": "c4948503aec125407a2fa469afbfbcec59c3e71b3b758685ea2c1994438ba104",
+  "sha256": "bd1c3ae6f2f52544a4f5b4bdc2d0448c84985073e0d1316db7ecf91b73d6f031",
   "novita": [
-    "Natale: ghirlanda di luci, bordo verde e titolo festivo sugli overlay Okey e Yutnori"
+    "Nuova scheda Client: elenco client Metin2 (PID/processo), termina, griglia/cascata/ventaglio, minimizza/ripristina"
   ],
   "richiede_installa": false
 }
