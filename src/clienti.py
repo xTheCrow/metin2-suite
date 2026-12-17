@@ -103,6 +103,7 @@ class Client:
     minimizzata: bool = False
     non_risponde: bool = False
     avvio: float = 0.0                  # istante di creazione del processo (per ordinare per "apertura")
+    elevato: bool = False               # processo avviato come amministratore (o con permessi che non possiamo leggere)
 
     @property
     def dim(self):
@@ -149,6 +150,30 @@ class Win32:
         k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
                                                  ctypes.POINTER(wintypes.DWORD)]
         k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+
+    def elevato(self, pid):
+        """True se il processo gira come amministratore. Se non riusciamo nemmeno ad aprirne il token
+        (accesso negato) lo consideriamo elevato: significa che ha permessi piu' alti dei nostri."""
+        ct, wt = self.ct, self.wt
+        adv = ct.WinDLL("advapi32", use_last_error=True)
+        adv.OpenProcessToken.argtypes = [wt.HANDLE, wt.DWORD, ct.POINTER(wt.HANDLE)]
+        adv.GetTokenInformation.argtypes = [wt.HANDLE, ct.c_int, ct.c_void_p, wt.DWORD, ct.POINTER(wt.DWORD)]
+        h = self.k.OpenProcess(self.PROCESS_QUERY_LIMITED, False, pid)
+        if not h:
+            return True
+        try:
+            tok = wt.HANDLE()
+            if not adv.OpenProcessToken(h, 0x8, ct.byref(tok)):          # TOKEN_QUERY
+                return True
+            try:
+                el, n = wt.DWORD(0), wt.DWORD(0)
+                if adv.GetTokenInformation(tok, 20, ct.byref(el), ct.sizeof(el), ct.byref(n)):   # TokenElevation
+                    return bool(el.value)
+                return False
+            finally:
+                self.k.CloseHandle(tok)
+        finally:
+            self.k.CloseHandle(h)
 
     # -- finestre -----------------------------------------------------------------------
     def _nome_processo(self, pid):
@@ -198,6 +223,16 @@ class Win32:
                 cache[pid] = self._nome_processo(pid)
             nome, avvio = cache[pid]
             out.append(Client(hwnd, pid, nome, titolo, rect, ico, hung, avvio))
+        # l'elevazione serve solo per i candidati client (evita centinaia di chiamate inutili)
+        el = {}
+        for c in out:
+            if c.processo.lower().startswith("metin2") or not c.processo:
+                if c.pid not in el:
+                    try:
+                        el[c.pid] = self.elevato(c.pid)
+                    except Exception:
+                        el[c.pid] = False
+                c.elevato = el[c.pid]
         return out
 
     def monitor(self):

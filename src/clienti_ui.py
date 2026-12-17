@@ -233,8 +233,16 @@ class SchedaClient:
         self.cb_mon.config(values=nomi)
         if self.v_mon.get() not in nomi:
             self.v_mon.set(nomi[0] if nomi else "")
+        self.l_stato.config(fg=self.c["MUTED"])
         if self.v_tutte.get():
             self.l_stato.config(text=f"{len(self.clienti)} finestre in totale — attenzione: «Termina» vale per qualsiasi riga selezionata")
+        elif self.clienti and not self.backend.sono_admin() and any(c.elevato for c in self.clienti):
+            n = sum(c.elevato for c in self.clienti)
+            self.l_stato.config(text=f"⚠ {n} client avviati come amministratore: la suite non può muoverli né minimizzarli", fg=self.c["WARN"])
+            if not getattr(self, "_avvisato", False):          # una volta sola: non cancellare i messaggi delle azioni
+                self._avvisato = True
+                self._avviso_permessi("Per spostare, minimizzare e terminare questi client serve la suite come amministratore.")
+            return
         elif not self.clienti and self.n_titolo:
             nomi = sorted({c.processo or "(illeggibile)" for c in self.n_titolo})
             self.l_stato.config(text=f"Nessun client con processo «{self.app.d.client_exe or '—'}», ma {len(self.n_titolo)} "

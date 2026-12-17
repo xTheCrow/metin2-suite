@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.4",
+  "versione": "1.5.5",
   "zip": "metin2_suite_update.zip",
-  "sha256": "6d334c51f07cc62dafb1bd7efbee666c4cd9ed8496cd632e83fcbcd92d3e598d",
+  "sha256": "9e7dd5b0cffb731e20baeb96dd6c6d3b43e8640f7cbd38f3f411b0166387c104",
   "novita": [
-    "Client: colonna 'In ordine' per escludere client dalla disposizione"
+    "Client: rileva i client avviati come amministratore e avvisa subito"
   ],
   "richiede_installa": false
 }
