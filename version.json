@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.2",
+  "versione": "1.5.3",
   "zip": "metin2_suite_update.zip",
-  "sha256": "be35a026ec82455a38c6f3746cd314169cb6115963b1edf965c8e1168b3dd6a1",
+  "sha256": "049f401b79326f401fabdbb792a33a3a8925b24685b63c64264ef2cc031db552",
   "novita": [
-    "Client: interruttore diagnostica ben visibile (☐/☑)"
+    "Client: selezione automatica del client attivo, ordine/minimizza piu' robusti con verifica e diagnosi permessi"
   ],
   "richiede_installa": false
 }

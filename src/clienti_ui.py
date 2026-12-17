@@ -155,11 +155,29 @@ class SchedaClient:
             self.aggiorna()
 
     def _tick(self):
+        """Ogni 400 ms: se la finestra attiva e' un client, lo seleziona nell'elenco (cosi' sai quale PID e').
+        Ogni 2 s aggiorna l'elenco (solo se la scheda e' visibile)."""
         try:
-            if self.app.pagina == "Client":
+            self._n_tick = getattr(self, "_n_tick", 0) + 1
+            if self.app.pagina == "Client" and self._n_tick % 5 == 0:
                 self.aggiorna(silenzioso=True)
+            self._segui_finestra_attiva()
+        except Exception:
+            pass
         finally:
-            self.root.after(AGGIORNA_MS, self._tick)
+            self.root.after(400, self._tick)
+
+    def _segui_finestra_attiva(self):
+        att = getattr(self.backend, "finestra_attiva", lambda: 0)()
+        if not att or att == getattr(self, "_att_prec", None):
+            return
+        self._att_prec = att
+        for i, c in enumerate(self.clienti):
+            if c.hwnd == att:
+                self.tv.selection_set(str(i))
+                self.tv.see(str(i))
+                self.l_stato.config(text=f"Client attivo: n. {i + 1}  ·  PID {c.pid}")
+                return
 
     def _selezionati(self):
         sel = {int(i) for i in self.tv.selection()}
@@ -228,12 +246,36 @@ class SchedaClient:
     def minimizza_tutti(self):
         for c in self.clienti:
             self.backend.minimizza(c.hwnd)
-        self.aggiorna()
+        self.root.after(500, lambda: self._verifica_stato(True))
 
     def ripristina_tutti(self):
         for c in self.clienti:
             self.backend.ripristina(c.hwnd)
+        self.root.after(500, lambda: self._verifica_stato(False))
+
+    def _verifica_stato(self, minimizzate):
+        gruppo = {c.hwnd for c in self.clienti}
         self.aggiorna()
+        fallite = [c for c in self.clienti if c.hwnd in gruppo and c.minimizzata != minimizzate]
+        if fallite:
+            self._avviso_permessi(f"{len(fallite)} client su {len(gruppo)} non hanno risposto al comando.")
+
+    def _avviso_permessi(self, testo):
+        self.l_nota.config(text=testo + " Di solito succede se il gioco è avviato come amministratore e la suite no.")
+        if not self.backend.sono_admin() and not getattr(self, "_btn_admin", None):
+            self._btn_admin = self.app._chip(self.l_nota.master, "Riavvia la suite come amministratore",
+                                             self.riavvia_admin)
+            self._btn_admin.pack(side="left", padx=int(8 * self.k))
+
+    def riavvia_admin(self):
+        if not messagebox.askyesno("Amministratore", "La suite si chiude e si riapre con i permessi di amministratore "
+                                   "(Windows chiederà conferma).\n\nProcedere?", parent=self.root):
+            return
+        if self.backend.riavvia_come_admin():
+            import os
+            self.root.after(400, lambda: os._exit(0))        # la nuova istanza (amministratore) prende il posto
+        else:
+            messagebox.showerror("Amministratore", "Richiesta annullata o non riuscita.", parent=self.root)
 
     def termina(self):
         sel = self._selezionati()
@@ -267,16 +309,31 @@ class SchedaClient:
             self.l_nota.config(text="Non riesco a leggere l'area dello schermo.")
             return
         esiti = C.disponi(self.backend, gruppo, self.v_lay.get(), mon.area, self.app.d.client_scarto)
-        ko = sum(1 for _c, _p, ok in esiti if not ok)
         sov = self._sovrapposte(esiti)
-        self.l_nota.config(text=f"{len(esiti)} finestre disposte ({self.v_lay.get()}, {mon.nome})."
-                                + (f" Alcune si sovrappongono: la dimensione dei client è fissa e non entrano tutte." if sov else "")
-                                + (f" {ko} non spostate (permessi?)." if ko else ""))
+        base = (f"{len(esiti)} finestre disposte ({self.v_lay.get()}, {mon.nome})."
+                + (" Alcune si sovrappongono: la dimensione dei client è fissa e non entrano tutte." if sov else ""))
+        self.l_nota.config(text=base)
+        self.root.after(500, lambda: self._verifica_posizioni(esiti, base))
+
+    def _verifica_posizioni(self, esiti, base):
+        """Rilegge le finestre e controlla che siano davvero dove dovevano andare."""
+        try:
+            ora = {c.hwnd: c for c in self.backend.elenco()}
+        except Exception:
+            return
+        ko = [c for c, (x, y), _ok, _e in esiti
+              if c.hwnd in ora and (abs(ora[c.hwnd].rect[0] - x) > 3 or abs(ora[c.hwnd].rect[1] - y) > 3)]
         self.aggiorna()
+        if ko:
+            codici = sorted({e for _c, _p, ok, e in esiti if not ok and e})
+            extra = f" (codice Windows {', '.join(map(str, codici))})" if codici else ""
+            self._avviso_permessi(f"{len(ko)} su {len(esiti)} finestre non si sono spostate{extra}.")
+        else:
+            self.l_nota.config(text=base + " ✓ posizioni verificate.")
 
     @staticmethod
     def _sovrapposte(esiti):
-        r = [(p[0], p[1], p[0] + c.dim[0], p[1] + c.dim[1]) for c, p, _ in esiti]
+        r = [(p[0], p[1], p[0] + c.dim[0], p[1] + c.dim[1]) for c, p, *_ in esiti]
         for i in range(len(r)):
             for j in range(i + 1, len(r)):
                 a, b = r[i], r[j]

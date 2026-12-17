@@ -138,6 +138,7 @@ class Win32:
         u.IsWindowVisible.argtypes = [wintypes.HWND]
         u.IsIconic.argtypes = [wintypes.HWND]
         u.IsHungAppWindow.argtypes = [wintypes.HWND]
+        u.GetForegroundWindow.restype = wintypes.HWND
         u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
         u.SetForegroundWindow.argtypes = [wintypes.HWND]
         u.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
@@ -221,23 +222,48 @@ class Win32:
         return [Monitor(f"Schermo {i + 1}" + (" (principale)" if p else ""), a, p) for i, (p, a) in enumerate(res)]
 
     # -- azioni -------------------------------------------------------------------------
-    def sposta(self, hwnd, x, y, in_primo_piano=True):
-        flag = self.SWP_NOSIZE | self.SWP_NOACTIVATE | self.SWP_SHOWWINDOW
-        # HWND_TOP = 0: la finestra va in cima; chiamando in ordine, le ultime restano sopra
-        if self.u.IsIconic(hwnd):
+    # Ogni azione restituisce (ok, codice_errore_windows). Errore 5 = accesso negato: succede quando il client gira
+    # come amministratore e la suite no (Windows non lascia una finestra normale comandare una "elevata").
+    SW_FORCEMINIMIZE, SWP_ASYNCWINDOWPOS = 11, 0x4000
+
+    def _esito(self, ok):
+        return bool(ok), (0 if ok else self.ct.get_last_error())
+
+    def prepara(self, hwnd):
+        """Se la finestra e' minimizzata o massimizzata la riporta alla dimensione normale; restituisce il rettangolo."""
+        self.u.IsZoomed.argtypes = [self.wt.HWND]
+        if self.u.IsIconic(hwnd) or self.u.IsZoomed(hwnd):
             self.u.ShowWindow(hwnd, self.SW_RESTORE)
-        return bool(self.u.SetWindowPos(hwnd, 0, int(x), int(y), 0, 0, flag if in_primo_piano else flag | self.SWP_NOZORDER))
+        r = self.wt.RECT()
+        if self.u.GetWindowRect(hwnd, self.ct.byref(r)):
+            return (r.left, r.top, r.right, r.bottom)
+        return None
+
+    def sposta(self, hwnd, x, y, in_primo_piano=True):
+        flag = self.SWP_NOSIZE | self.SWP_NOACTIVATE | self.SWP_SHOWWINDOW | self.SWP_ASYNCWINDOWPOS
+        if not in_primo_piano:
+            flag |= self.SWP_NOZORDER
+        self.ct.set_last_error(0)
+        # HWND_TOP = 0: in cima; chiamando in ordine, le ultime restano sopra
+        return self._esito(self.u.SetWindowPos(hwnd, 0, int(x), int(y), 0, 0, flag))
 
     def minimizza(self, hwnd):
-        self.u.ShowWindow(hwnd, self.SW_MINIMIZE)
+        self.ct.set_last_error(0)
+        self.u.ShowWindow(hwnd, self.SW_FORCEMINIMIZE)
+        return self._esito(self.u.IsIconic(hwnd) or self.ct.get_last_error() == 0)
 
     def ripristina(self, hwnd):
+        self.ct.set_last_error(0)
         self.u.ShowWindow(hwnd, self.SW_RESTORE)
+        return self._esito(not self.u.IsIconic(hwnd))
 
     def primo_piano(self, hwnd):
         if self.u.IsIconic(hwnd):
             self.u.ShowWindow(hwnd, self.SW_RESTORE)
         self.u.SetForegroundWindow(hwnd)
+
+    def finestra_attiva(self):
+        return self.u.GetForegroundWindow() or 0
 
     def termina(self, pid):
         """True se il processo e' stato terminato."""
@@ -248,6 +274,19 @@ class Win32:
             return bool(self.k.TerminateProcess(h, 1))
         finally:
             self.k.CloseHandle(h)
+
+    def sono_admin(self):
+        try:
+            return bool(self.ct.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
+    def riavvia_come_admin(self):
+        """Rilancia la suite con la richiesta UAC. True se la richiesta e' partita."""
+        import sys as _s
+        params = " ".join(f'"{a}"' for a in _s.argv)
+        r = self.ct.windll.shell32.ShellExecuteW(None, "runas", _s.executable, params, None, 1)
+        return r > 32
 
 
 # --------------------------------------------------------------------------------------
@@ -298,14 +337,30 @@ def ordina(clienti, chiave):
     return list(clienti)
 
 
+def _ok(r):
+    return r[0] if isinstance(r, tuple) else bool(r)
+
+
+def _err(r):
+    return r[1] if isinstance(r, tuple) else 0
+
+
 def disponi(backend, clienti, nome_layout, area, scarto=32):
-    """Sposta (senza ridimensionare) le finestre secondo il layout. Restituisce [(client, (x, y), ok)]."""
+    """Sposta (senza ridimensionare) le finestre secondo il layout. Prima riporta a dimensione normale quelle
+    minimizzate o massimizzate e rilegge la loro dimensione. Restituisce [(client, (x, y), ok, errore)]."""
+    prepara = getattr(backend, "prepara", None)
+    if prepara:
+        for c in clienti:
+            r = prepara(c.hwnd)
+            if r:
+                c.rect, c.minimizzata = r, False
     sizes = [c.dim for c in clienti]
     f = LAYOUT[nome_layout]
     pos = f(sizes, area, scarto) if nome_layout == "Cascata" else f(sizes, area)
     esiti = []
     for c, (x, y) in zip(clienti, pos):
-        esiti.append((c, (x, y), backend.sposta(c.hwnd, x, y)))
+        r = backend.sposta(c.hwnd, x, y)
+        esiti.append((c, (x, y), _ok(r), _err(r)))
     return esiti
 
 
