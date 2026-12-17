@@ -41,6 +41,10 @@ def avvia_helper(nome):
 
 
 if __name__ == "__main__":
+    if "--ventaglio" in sys.argv:                   # disposizione dei client (anche come amministratore)
+        sys.path.insert(0, QUI)
+        import ventaglio
+        sys.exit(ventaglio.main(sys.argv))
     if "--helper" in sys.argv:
         nome = sys.argv[sys.argv.index("--helper") + 1].lower()
         avvia_helper(nome)

@@ -1,9 +1,9 @@
 {
-  "versione": "1.5.6",
+  "versione": "1.6.0",
   "zip": "metin2_suite_update.zip",
-  "sha256": "0049c010f208a9079d782bacc9bd2dd7473cca269c102f359eb2c5a63890ebac",
+  "sha256": "061b081d9cba327bdf51c567473c491c22a6337c846ed7ca056bff492108c03c",
   "novita": [
-    "Client: ordine di sovrapposizione corretto nella cascata, scarto piu' ampio (44 px)"
+    "Nuova scheda Ventaglio (angolo, margine, passo, spunte, ripristina, cornice sul client); modulo finestre_win"
   ],
   "richiede_installa": false
 }
