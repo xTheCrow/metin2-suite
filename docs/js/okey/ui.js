@@ -2,6 +2,7 @@
 import * as E from "./engine.js";
 import {MARGINI_ROI, SLOT_DX, SLOT_DY, SLOT_PASSO, BOX_MAZZO, BOX_PUNTI} from "./vision.js";
 import {avviaOrologio} from "../orologio.js";
+import {MAZZO_MAX} from "./esatto.js";
 
 const $ = s => document.querySelector(s);
 const COL_CARTE = ["#2a7fd0", "#d03030", "#e0b820"];
@@ -125,7 +126,7 @@ export function avviaOkey(dati, salvaTutto) {
     const set = (id, t) => $(id).textContent = t;
     if (!d || !fresco) {
       $("#ok-bronzo").hidden = true; set("#ok-titolo", "In attesa…"); set("#ok-sotto", ""); set("#ok-perche", stream ? "Apri il Gioco di carte Okey nel gioco." : "Premi «Condividi la finestra del gioco».");
-      set("#ok-alt", ""); set("#ok-avviso", ""); for (const i of ["#ok-p400", "#ok-p300", "#ok-punti", "#ok-mazzo"]) set(i, "—");
+      set("#ok-alt", ""); set("#ok-avviso", ""); set("#ok-metodo", ""); for (const i of ["#ok-p400", "#ok-p300", "#ok-punti", "#ok-mazzo"]) set(i, "—");
       disegnaMano([null, null, null, null, null], new Set(), new Set()); return;
     }
     const cons = d.consiglio, evid = new Set(cons ? cons.mossa.cards : []);
@@ -139,8 +140,9 @@ export function avviaOkey(dati, salvaTutto) {
     if (d.mancanti > 0) av.push(`⚠️ ${d.mancanti} carte pescate non viste: mazzo stimato`);
     if (cons && cons.avviso) av.push(cons.avviso);
     set("#ok-avviso", av.join("\n")); $("#ok-avviso").style.whiteSpace = "pre-wrap";
+    if (d.fase !== "consiglio" || !cons) set("#ok-metodo", "");
     const br = $("#ok-bronzo"), cons2 = d.fase === "consiglio" ? cons : null;
-    if (cons2 && cons2.p400 === 0 && cons2.p300 === 0) { br.hidden = false; br.textContent = "BRONZO ASSICURATO — termina partita" + (cons2.argAperto ? "  (0% nelle simulazioni)" : ""); } else br.hidden = true;
+    if (cons2 && cons2.p400 === 0 && cons2.p300 === 0) { br.hidden = false; br.textContent = "BRONZO ASSICURATO — termina partita" + (cons2.argAperto && !cons2.esatto ? "  (0% nelle simulazioni)" : ""); } else br.hidden = true;
     const verde = "#5a9a35", oro = "#f0c030", muto = "#8a7040", sotto = $("#ok-sotto");
     if (d.fase === "pesca") { const n = d.daPescare; set("#ok-titolo", `Pesca ${n} cart${n === 1 ? "a" : "e"}`); set("#ok-sotto", "clicca il mazzo nel gioco"); sotto.style.color = muto; set("#ok-perche", ""); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
     else if (d.fase === "fine") { set("#ok-titolo", `Finita: ${d.esito}`); set("#ok-sotto", "ritira la ricompensa"); sotto.style.color = verde; set("#ok-perche", "Mazzo finito e nessuna combinazione possibile."); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
@@ -148,6 +150,9 @@ export function avviaOkey(dati, salvaTutto) {
     else {
       set("#ok-titolo", cons.titolo); set("#ok-sotto", gioca ? (pos ? `Gioca le carte n. ${pos} (da sinistra)` : "Gioca la combinazione") : (pos ? `Scarta la carta n. ${pos} (tasto destro)` : "Scarta questa carta (tasto destro)")); sotto.style.color = gioca ? verde : "#ff8070";
       set("#ok-perche", cons.perche); set("#ok-p400", pct(cons.p400)); set("#ok-p300", pct(cons.p300));
+      set("#ok-metodo", cons.esatto ? "% esatte: tutte le pescate possibili, giocando al meglio"
+        : `% stimate con simulazioni: più basse del reale (a inizio partita circa la metà); esatte da mazzo ≤ ${MAZZO_MAX}`);
+      $("#ok-metodo").classList.toggle("esatto", !!cons.esatto);
       set("#ok-alt", cons.alternative.length ? "Alternative:\n" + cons.alternative.map(a => `${a.nome.padEnd(16)} ${a.pts ? "+" + a.pts + " " : "   "}oro ${pct(a.p400).padStart(6)} arg ${pct(a.p300).padStart(6)}`).join("\n") : "");
     }
   }
