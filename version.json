@@ -1,9 +1,9 @@
 {
-  "versione": "1.7.1",
+  "versione": "1.8.0",
   "zip": "metin2_suite_update.zip",
-  "sha256": "ff3c6e1a356e432f0f8f5fbd23f207707b5194bb2604e392598f0e2357978326",
+  "sha256": "6929277686aad9be496a0a7f3fd5e15a311ceb4d4d96b3042b30bd9b7bd9fea0",
   "novita": [
-    "Corretto: cornice e riquadri sullo schermo sbagliati sul monitor a sinistra (coordinate negative)"
+    "Okey: modulo Spiegazione sotto il pannello (perche' questa mossa e non le altre, tasto S)"
   ],
   "richiede_installa": false
 }

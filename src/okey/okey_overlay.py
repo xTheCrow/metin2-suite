@@ -35,6 +35,7 @@ except ImportError:
     mss = None
 
 import okey_engine as E
+import okey_spiega
 from okey_partita import Partita
 from okey_vision import Visione
 from okey_marcatore import Banner, Marcatore, barre, posizioni_carte, COL_GIOCA, COL_SCARTA
@@ -97,6 +98,7 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     res = E.evaluate(mano, deck, p.punti, sims=SIMULAZIONI, deck_len=dl)
     if not res:
         return None
+    dinamico = target == 0
     if target == 0:                      # dinamico: decide a ogni mossa
         target = 400 if max(r["p400"] for r in res) > soglia else 300
     rk = E.rank_moves(res, SIMULAZIONI, target)
@@ -134,7 +136,14 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     if best["type"] == "play":
         perche += f' Vale +{best["pts"]} pt ({E.triple_kind(best["cards"])}).'
 
+    try:
+        spiegazione = okey_spiega.spiega(
+            mano, deck, p.punti, p.mazzo_x, ordinate, best, target, crit, tol,
+            dinamico=dinamico, soglia=soglia, max_disp=max_disp, sims=SIMULAZIONI)
+    except Exception:                      # la spiegazione e' un extra: non deve mai bloccare il consiglio
+        spiegazione = []
     return {
+        "spiegazione": spiegazione,
         "mossa": best, "titolo": etich(best), "perche": perche, "avviso": avviso,
         "alternative": [{"nome": ("Gioca " if m["type"] == "play" else "Scarta ")
                                   + " ".join(E.cname(c) for c in m["cards"]), "pts": m["pts"], "p400": m["p400"],
@@ -328,7 +337,7 @@ class Finestra:
                                    font=("Segoe UI", 8, "bold"))
         self.l_riquadri.pack(side="right", padx=(8, 0))
         self.l_riquadri.bind("<Button-1>", lambda e: self._tasto_marcatore())
-        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M riquadri · Esc   ", bg=COL_PANEL,
+        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M riquadri · S spiegazione · Esc   ", bg=COL_PANEL,
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
@@ -378,12 +387,106 @@ class Finestra:
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._set_target(0))
         self.marcatore = Marcatore(self.root)
         self.banner = Banner(self.root)
+        self._crea_spiegazione()
+        for k in "sS":
+            self.root.bind(f"<KeyPress-{k}>", lambda e: self._tasto_spiegazione())
         self.marcatore_attivo = bool(_carica_opzioni().get("riquadri", True))
         self._mostra_stato_riquadri()
         for k in "mM":
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._tasto_marcatore())
         self.root.focus_force()
         self._aggiorna()
+
+
+    # ------------------------------------------------------------------
+    # Modulo «Spiegazione»: finestra agganciata SOTTO il pannello principale
+    # ------------------------------------------------------------------
+    def _crea_spiegazione(self):
+        self.spieg_attiva = bool(_carica_opzioni().get("spiegazione", True))
+        self._spieg_chiave = None
+        w = self.spieg = tk.Toplevel(self.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg=natale.bordo_colore(COL_RIM))
+        corpo = tk.Frame(w, bg=COL_PANEL, padx=12, pady=8)
+        corpo.pack(fill="both", expand=True, padx=1, pady=1)
+        testa = tk.Frame(corpo, bg=COL_PANEL)
+        testa.pack(fill="x")
+        tk.Label(testa, text="SPIEGAZIONE · perché questa mossa", bg=COL_PANEL, fg=COL_MUTO,
+                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        self.l_spieg_stato = tk.Label(testa, text="", bg=COL_PANEL, fg="#5a4a2a", cursor="hand2",
+                                      font=("Segoe UI", 7))
+        self.l_spieg_stato.pack(side="right")
+        self.l_spieg_stato.bind("<Button-1>", lambda e: self._tasto_spiegazione())
+        tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(5, 5))
+        self.t_spieg = tk.Text(corpo, width=52, height=1, bg=COL_PANEL, fg=COL_TXT, bd=0,
+                               highlightthickness=0, wrap="word", font=("Segoe UI", 9),
+                               cursor="arrow", padx=0, pady=0, spacing1=1, spacing3=1)
+        self.t_spieg.pack(fill="both", expand=True)
+        self.t_spieg.tag_configure("h", foreground=COL_ORO, font=("Segoe UI", 9, "bold"), spacing1=6)
+        self.t_spieg.tag_configure("r", foreground=COL_TXT)
+        self.t_spieg.tag_configure("sub", foreground=COL_MUTO, lmargin1=14, lmargin2=14,
+                                   font=("Segoe UI", 8))
+        self.t_spieg.config(state="disabled")
+        self.root.bind("<Configure>", lambda e: self._aggancia_spiegazione(), add="+")
+        self._aggancia_spiegazione()
+        self._mostra_stato_spiegazione()
+
+    def _aggancia_spiegazione(self):
+        """Mette il modulo subito sotto il pannello principale (stessa larghezza), anche mentre lo trascini."""
+        if not self.spieg_attiva:
+            return
+        try:
+            x, y = self.root.winfo_x(), self.root.winfo_y()
+            larg = max(self.root.winfo_width(), 200)
+            h = self.spieg.winfo_reqheight()
+            self.spieg.geometry(f"{larg}x{h}+{x}+{y + self.root.winfo_height() + 4}")
+        except Exception:
+            pass
+
+    def _mostra_stato_spiegazione(self):
+        if self.spieg_attiva:
+            self.l_spieg_stato.config(text="S · nascondi")
+            self.spieg.deiconify()
+            self._aggancia_spiegazione()
+        else:
+            self.l_spieg_stato.config(text="")
+            self.spieg.withdraw()
+
+    def _tasto_spiegazione(self):
+        self.spieg_attiva = not self.spieg_attiva
+        o = _carica_opzioni()
+        o["spiegazione"] = self.spieg_attiva
+        _salva_opzioni(o)
+        self._spieg_chiave = None
+        self._mostra_stato_spiegazione()
+
+    def _scrivi_spiegazione(self, sezioni, vuoto=""):
+        """Riscrive il testo solo se e' cambiato (evita sfarfallio e lavoro inutile a 4 Hz)."""
+        chiave = (tuple((t, tuple(r)) for t, r in sezioni), vuoto)
+        if chiave == self._spieg_chiave:
+            return
+        self._spieg_chiave = chiave
+        t = self.t_spieg
+        t.config(state="normal")
+        t.delete("1.0", "end")
+        if not sezioni:
+            t.insert("end", vuoto, "sub")
+        for tit, righe in sezioni:
+            t.insert("end", tit + "\n", "h")
+            for r in righe:
+                sub = r.startswith("    ")
+                t.insert("end", r.strip() + "\n", "sub" if sub else "r")
+        t.config(state="disabled")
+        # altezza = righe visuali reali (con ritorno a capo), massimo 22
+        t.update_idletasks()
+        try:
+            n = t.count("1.0", "end", "displaylines")[0]
+        except Exception:
+            n = int(t.index("end-1c").split(".")[0])
+        t.config(height=max(2, min(22, n)))
+        t.update_idletasks()
+        self._aggancia_spiegazione()
 
     def _cella(self, padre, etichetta):
         f = tk.Frame(padre, bg=COL_PANEL)
@@ -459,6 +562,10 @@ class Finestra:
 
     def _chiudi(self):
         self.stato.attivo = False
+        try:
+            self.spieg.destroy()
+        except Exception:
+            pass
         self.root.destroy()
 
     # ------------------------------------------------------------------
@@ -519,8 +626,25 @@ class Finestra:
             self._disegna_mano([None] * 5, set(), set())
         else:
             self._mostra(dati)
+        if self.spieg_attiva:
+            self._aggiorna_spiegazione(dati if fresco else None)
         if self.stato.attivo:
             self.root.after(250, self._aggiorna)
+
+    def _aggiorna_spiegazione(self, dati):
+        if not isinstance(dati, dict):
+            self._scrivi_spiegazione([], "In attesa del gioco…")
+            return
+        fase, cons = dati["fase"], dati["consiglio"]
+        if fase == "consiglio" and cons:
+            sez = cons.get("spiegazione") or []
+            self._scrivi_spiegazione(sez, "Spiegazione non disponibile per questa mano.")
+        elif fase == "pesca":
+            self._scrivi_spiegazione([], "Devi prima pescare: la spiegazione arriva con il prossimo consiglio.")
+        elif fase == "fine":
+            self._scrivi_spiegazione([], "Partita finita.")
+        else:
+            self._scrivi_spiegazione([], "Calcolo in corso…")
 
     def _banner_bronzo(self, cons, dati=None):
         """Fascia SULLO SCHERMO, sopra le carte del gioco: % di oro e argento; rossa se il bronzo e' gia' deciso."""
