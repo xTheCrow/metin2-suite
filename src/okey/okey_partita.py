@@ -14,6 +14,8 @@ class Partita:
     CONFERME = 2     # frame uguali di fila prima di accettare una lettura
 
     def __init__(self):
+        self.n_partita = 0           # quante volte e' iniziata una nuova partita (per lo storico)
+        self.punti_precedente = 0    # punti della partita appena chiusa (anche se terminata prima della fine)
         self.reset()
 
     def reset(self):
@@ -82,6 +84,7 @@ class Partita:
         self.sospette |= inf
 
         cambiato = False
+        punti_prima = self.punti                     # per lo storico, prima che la nuova partita lo azzeri
         if punti is not None and self.n_punti >= self.CONFERME:
             # il punteggio di una partita non cala mai: un valore piu' basso ma stabile (4+ frame) vuol dire che
             # quello memorizzato era una lettura sbagliata o l'avanzo della partita precedente
@@ -93,6 +96,7 @@ class Partita:
         # nuova partita: mazzo pieno e mano vuota, oppure contatore X risalito (mazzo rimescolato)
         if (x == 24 and not ids and (self.iniziata or self.mano or self.usate)) or (
                 self.mazzo_x is not None and x > self.mazzo_x):
+            self.punti_precedente, self.n_partita = punti_prima, self.n_partita + 1
             self.reset()
             self.punti = punti if (punti is not None and punti % 10 == 0 and punti < 300) else 0
             self.cand = None

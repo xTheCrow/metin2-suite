@@ -127,8 +127,35 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     oro_aperto = p.punti >= 400 or max_disp >= 400
     arg_aperto = p.punti >= 300 or max_disp >= 300
 
+    # Terminare conviene quando altri punti non possono piu' cambiare la ricompensa. Solo se e' CERTO:
+    # oro gia' fatto, oppure argento fatto e oro impossibile (massimo teorico < 400, o 0% nel calcolo esatto:
+    # nessuna sequenza di pescate ci arriva). Lo 0% delle simulazioni non basta: sottostimano.
+    max_p400 = max(r["p400"] for r in res)
+    oro_impossibile = not oro_aperto or (esatto and max_p400 == 0)
+    # controllo di sicurezza: il punteggio letto deve essere ottenibile con le carte gia' uscite dalla mano
+    # (se no e' una lettura sbagliata, o l'overlay e' partito a partita iniziata): in quel caso niente «termina»
+    punti_coerenti = p.punti <= E.max_remaining(E.mask_of(p.usate))
+    termina, termina_perche = None, ""
+    if not punti_coerenti and p.punti >= 300:
+        pass
+    elif p.punti >= 400:
+        termina = "oro"
+        termina_perche = f"Hai {p.punti} punti: l'oro è già tuo. Altri punti non cambiano la ricompensa."
+    elif p.punti >= 300 and oro_impossibile:
+        termina = "argento"
+        termina_perche = (f"Hai {p.punti} punti: l'argento è già tuo. L'oro è impossibile: " +
+                          (f"anche usando tutte le carte rimaste arrivi al massimo a {max_disp}."
+                           if not oro_aperto else "nessuna sequenza di pescate arriva a 400 (calcolo esatto).") +
+                          " Altri punti non cambiano la ricompensa.")
+
     avviso = ""
-    if target >= 400 and not oro_aperto:
+    if not punti_coerenti and p.punti >= 300:
+        avviso = (f"Punteggio letto ({p.punti}) più alto di quello ottenibile con le carte uscite: "
+                  "non consiglio di terminare (lettura dubbia o overlay avviato a partita iniziata).")
+    elif p.punti >= 300 and termina is None and max_p400 == 0:
+        avviso = (f"Argento già tuo. Oro 0% nelle simulazioni ma non impossibile (massimo teorico {max_disp}): "
+                  "continuare non ti fa perdere niente.")
+    elif target >= 400 and not oro_aperto:
         avviso = f"Oro non più raggiungibile (max {max_disp}): ottimizzo l'argento."
     elif target >= 300 and not arg_aperto:
         avviso = f"Argento non più raggiungibile (max {max_disp}): ottimizzo il punteggio."
@@ -163,7 +190,8 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
                                   + " ".join(E.cname(c) for c in m["cards"]), "pts": m["pts"], "p400": m["p400"],
                          "p300": m["p300"]} for m in ordinate[1:4]],
         "p400": best["p400"], "p300": best["p300"], "oro_aperto": oro_aperto, "arg_aperto": arg_aperto,
-        "target_eff": target, "esatto": esatto,
+        "target_eff": target, "esatto": esatto, "termina": termina, "termina_perche": termina_perche,
+        "max_disp": max_disp,
     }
 
 
@@ -212,6 +240,7 @@ def _salva_storico(s):
 def ciclo_cattura(stato: Stato, immagine=None):
     visione = Visione()
     partita = Partita()
+    n_vista, registrata = 0, False      # partita corrente e se e' gia' entrata nello storico
     stato.storico = _carica_storico()
     cache = {"chiave": None, "target": None, "consiglio": None, "calcolo": False}
     fine_registrata = False
@@ -251,6 +280,16 @@ def ciclo_cattura(stato: Stato, immagine=None):
                     mancante = False
                     prima = (partita.mano[:], partita.mazzo_x, partita.punti)
                     cambiato = partita.aggiorna(lettura)
+                    if partita.n_partita != n_vista:
+                        # nuova partita: se la precedente e' stata chiusa con «Termina» prima della fine,
+                        # non e' passata da "fine" e va contata adesso con i punti che aveva
+                        pp = partita.punti_precedente
+                        if not registrata and pp:
+                            k = "oro" if pp >= 400 else "argento" if pp >= 300 else "bronzo"
+                            stato.storico[k] += 1
+                            _salva_storico(stato.storico)
+                            log(f"PARTITA TERMINATA PRIMA DELLA FINE  punti={pp} -> {k}")
+                        n_vista, registrata = partita.n_partita, False
                     while partita.rettifiche:
                         log("RETTIFICA " + partita.rettifiche.pop(0))
                     if any(s == "ignota" for s in lettura["mano"]) and \
@@ -301,7 +340,7 @@ def ciclo_cattura(stato: Stato, immagine=None):
                         k = partita.esito().lower()
                         stato.storico[k] += 1
                         _salva_storico(stato.storico)
-                        fine_registrata = True
+                        fine_registrata = registrata = True
                         log(f"FINE PARTITA  punti={partita.punti} -> {k}")
                     if fase != "fine":
                         fine_registrata = False
@@ -760,7 +799,14 @@ class Finestra:
             self._scrivi_spiegazione([], "In attesa del gioco…")
             return
         fase, cons = dati["fase"], dati["consiglio"]
-        if fase == "consiglio" and cons:
+        if fase == "consiglio" and cons and cons.get("termina"):
+            righe = [cons["termina_perche"],
+                     "La ricompensa dipende solo dalla fascia (bronzo sotto 300, argento 300-399, oro da 400): "
+                     "una volta dentro la fascia più alta raggiungibile, ogni altra mossa fa solo perdere tempo."]
+            if cons["termina"] == "argento":
+                righe.append(f"Massimo teorico con le carte rimaste: {cons.get('max_disp')} punti.")
+            self._scrivi_spiegazione([("Perché terminare", righe)])
+        elif fase == "consiglio" and cons:
             sez = cons.get("spiegazione") or []
             self._scrivi_spiegazione(sez, "Spiegazione non disponibile per questa mano.")
         elif fase == "lettura":
@@ -778,7 +824,11 @@ class Finestra:
             self.banner.nascondi()
             return
         orig = dati.get("orig_schermo", (0, 0))
-        if cons["p400"] == 0 and cons["p300"] == 0:
+        if cons.get("termina") == "oro":
+            self.banner.mostra(dati, "ORO RAGGIUNTO — termina partita", orig, COL_ORO, "#1a1408")
+        elif cons.get("termina") == "argento":
+            self.banner.mostra(dati, "ARGENTO ASSICURATO — termina partita (oro impossibile)", orig, "#c8d0d8", "#1a1408")
+        elif cons["p400"] == 0 and cons["p300"] == 0:
             certo = not cons.get("arg_aperto", True)
             self.banner.mostra(dati, "BRONZO ASSICURATO — termina partita" + ("" if certo else "  (0% nelle simulazioni)"),
                                orig, "#c03020", "white")
@@ -791,7 +841,7 @@ class Finestra:
         if fase != "consiglio" or cons is None:
             self.l_metodo.config(text="")
         self._banner_bronzo(cons if fase == "consiglio" else None, d)
-        evid = set(cons["mossa"]["cards"]) if cons else set()
+        evid = set(cons["mossa"]["cards"]) if cons and not cons.get("termina") else set()
         self._disegna_mano(d["slot"], evid, set(d["inferite"]))
         self.l_punti.config(text=str(d["punti"]))
         self.l_mazzo.config(text="—" if d["mazzo"] is None else str(d["mazzo"]))
@@ -835,6 +885,16 @@ class Finestra:
             self.l_titolo.config(text="Calcolo…", fg=COL_MUTO)
             self.l_sotto.config(text="")
             self.l_perche.config(text="")
+        elif cons.get("termina"):
+            oro = cons["termina"] == "oro"
+            self.l_titolo.config(text="Termina la partita", fg=COL_ORO if oro else COL_ARG)
+            self.l_sotto.config(text=("Oro" if oro else "Argento") + " assicurato: clicca «Termina» nel gioco",
+                                fg=COL_VERDE)
+            self.l_perche.config(text=cons["termina_perche"])
+            self.l_metodo.config(text="")
+            self.l_alt.config(text="")
+            self.l_p400.config(text=f"{cons['p400'] * 100:.1f}%".replace(".0%", "%"), fg=COL_TXT)
+            self.l_p300.config(text="100%", fg=COL_ARG)
         else:
             m = cons["mossa"]
             self.l_titolo.config(text=cons["titolo"], fg=COL_VERDE if m["type"] == "play"

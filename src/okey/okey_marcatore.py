@@ -18,7 +18,8 @@ COL_GIOCA, COL_SCARTA = "#2ee62e", "#ff3030"
 
 def posizioni_carte(d):
     """Indici (0..4) degli slot da cliccare, o [] se la mossa non e' tutta visibile sullo schermo."""
-    if not isinstance(d, dict) or d.get("fase") != "consiglio" or not d.get("consiglio"):
+    if not isinstance(d, dict) or d.get("fase") != "consiglio" or not d.get("consiglio") \
+            or d["consiglio"].get("termina"):
         return []
     cards = set(d["consiglio"]["mossa"]["cards"])
     idx = [i for i, s in enumerate(d["slot"]) if isinstance(s, dict) and E.cid(s["num"], s["col"]) in cards]

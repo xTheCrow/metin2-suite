@@ -129,7 +129,7 @@ export function avviaOkey(dati, salvaTutto) {
       set("#ok-alt", ""); set("#ok-avviso", ""); set("#ok-metodo", ""); for (const i of ["#ok-p400", "#ok-p300", "#ok-punti", "#ok-mazzo"]) set(i, "—");
       disegnaMano([null, null, null, null, null], new Set(), new Set()); return;
     }
-    const cons = d.consiglio, evid = new Set(cons ? cons.mossa.cards : []);
+    const cons = d.consiglio, evid = new Set(cons && !cons.termina ? cons.mossa.cards : []);
     const gioca = cons && cons.mossa.type === "play", colEv = gioca ? "#7CFC00" : "#ff5040";
     disegnaMano(d.slot, evid, new Set(d.inferite), colEv);
     const pos = cons ? d.slot.flatMap((s, i) => s && s !== "ignota" && evid.has(E.cid(s.num, s.col)) ? [i + 1] : []).join(" · ") : "";
@@ -142,12 +142,18 @@ export function avviaOkey(dati, salvaTutto) {
     set("#ok-avviso", av.join("\n")); $("#ok-avviso").style.whiteSpace = "pre-wrap";
     if (d.fase !== "consiglio" || !cons) set("#ok-metodo", "");
     const br = $("#ok-bronzo"), cons2 = d.fase === "consiglio" ? cons : null;
-    if (cons2 && cons2.p400 === 0 && cons2.p300 === 0) { br.hidden = false; br.textContent = "BRONZO ASSICURATO — termina partita" + (cons2.argAperto && !cons2.esatto ? "  (0% nelle simulazioni)" : ""); } else br.hidden = true;
+    br.className = "pn-bronzo";
+    if (cons2 && cons2.termina) { br.hidden = false; br.classList.add(cons2.termina === "oro" ? "oro" : "argento"); br.textContent = cons2.termina === "oro" ? "ORO RAGGIUNTO — termina partita" : "ARGENTO ASSICURATO — termina partita (oro impossibile)"; }
+    else if (cons2 && cons2.p400 === 0 && cons2.p300 === 0) { br.hidden = false; br.textContent = "BRONZO ASSICURATO — termina partita" + (cons2.argAperto && !cons2.esatto ? "  (0% nelle simulazioni)" : ""); } else br.hidden = true;
     const verde = "#5a9a35", oro = "#f0c030", muto = "#8a7040", sotto = $("#ok-sotto");
     if (d.fase === "lettura") { set("#ok-titolo", "Non leggo il mazzo"); set("#ok-sotto", "consiglio sospeso finché il contatore X non si legge"); sotto.style.color = "#ff8070"; set("#ok-perche", "Le carte sono cambiate ma il numero del mazzo (X) non si legge: non mostro il consiglio della mano precedente. Se resta così, copia il log della Diagnostica."); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
     else if (d.fase === "pesca") { const n = d.daPescare; set("#ok-titolo", `Pesca ${n} cart${n === 1 ? "a" : "e"}`); set("#ok-sotto", "clicca il mazzo nel gioco"); sotto.style.color = muto; set("#ok-perche", ""); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
     else if (d.fase === "fine") { set("#ok-titolo", `Finita: ${d.esito}`); set("#ok-sotto", "ritira la ricompensa"); sotto.style.color = verde; set("#ok-perche", "Mazzo finito e nessuna combinazione possibile."); set("#ok-alt", ""); set("#ok-p400", "—"); set("#ok-p300", "—"); }
     else if (!cons) { set("#ok-titolo", d.fase === "attesa" ? "In attesa…" : "Calcolo…"); set("#ok-sotto", ""); set("#ok-perche", ""); }
+    else if (cons.termina) {
+      set("#ok-titolo", "Termina la partita"); set("#ok-sotto", (cons.termina === "oro" ? "Oro" : "Argento") + " assicurato: clicca «Termina» nel gioco"); sotto.style.color = verde;
+      set("#ok-perche", cons.terminaPerche); set("#ok-p400", pct(cons.p400)); set("#ok-p300", "100%"); set("#ok-metodo", ""); set("#ok-alt", "");
+    }
     else {
       set("#ok-titolo", cons.titolo); set("#ok-sotto", gioca ? (pos ? `Gioca le carte n. ${pos} (da sinistra)` : "Gioca la combinazione") : (pos ? `Scarta la carta n. ${pos} (tasto destro)` : "Scarta questa carta (tasto destro)")); sotto.style.color = gioca ? verde : "#ff8070";
       set("#ok-perche", cons.perche); set("#ok-p400", pct(cons.p400)); set("#ok-p300", pct(cons.p300));

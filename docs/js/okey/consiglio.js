@@ -22,8 +22,21 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
   const rk = esatto ? X.rankEsatto(res, target) : E.rankMoves(res, SIMULAZIONI, target), ord = rk.sorted, best = ord[0], nxt = ord.length > 1 ? ord[1] : null, crit = rk.criterion, tol = rk.tol;
   const maxDisp = p.punti + E.maxRemaining(E.maskOf(mano) | E.maskOf(deck));
   const oroAperto = p.punti >= 400 || maxDisp >= 400, argAperto = p.punti >= 300 || maxDisp >= 300;
+  // Terminare conviene quando altri punti non possono piu' cambiare la ricompensa. Solo se e' CERTO: oro gia' fatto,
+  // oppure argento fatto e oro impossibile (massimo teorico < 400, o 0% nel calcolo esatto). Lo 0% delle simulazioni
+  // non basta (sottostimano). Controllo di sicurezza: il punteggio letto deve essere ottenibile con le carte uscite.
+  const maxP400 = Math.max(...res.map(r => r.p400)), oroImpossibile = !oroAperto || (esatto && maxP400 === 0);
+  const puntiCoerenti = p.punti <= E.maxRemaining(E.maskOf([...(p.usate || [])]));
+  let termina = null, terminaPerche = "";
+  if (puntiCoerenti && p.punti >= 400) { termina = "oro"; terminaPerche = `Hai ${p.punti} punti: l'oro è già tuo. Altri punti non cambiano la ricompensa.`; }
+  else if (puntiCoerenti && p.punti >= 300 && oroImpossibile) {
+    termina = "argento";
+    terminaPerche = `Hai ${p.punti} punti: l'argento è già tuo. L'oro è impossibile: ` + (!oroAperto ? `anche usando tutte le carte rimaste arrivi al massimo a ${maxDisp}.` : "nessuna sequenza di pescate arriva a 400 (calcolo esatto).") + " Altri punti non cambiano la ricompensa.";
+  }
   let avviso = "";
-  if (target >= 400 && !oroAperto) avviso = `Oro non più raggiungibile (max ${maxDisp}): ottimizzo l'argento.`;
+  if (!puntiCoerenti && p.punti >= 300) avviso = `Punteggio letto (${p.punti}) più alto di quello ottenibile con le carte uscite: non consiglio di terminare (lettura dubbia o pagina aperta a partita iniziata).`;
+  else if (p.punti >= 300 && !termina && maxP400 === 0) avviso = `Argento già tuo. Oro 0% nelle simulazioni ma non impossibile (massimo teorico ${maxDisp}): continuare non ti fa perdere niente.`;
+  else if (target >= 400 && !oroAperto) avviso = `Oro non più raggiungibile (max ${maxDisp}): ottimizzo l'argento.`;
   else if (target >= 300 && !argAperto) avviso = `Argento non più raggiungibile (max ${maxDisp}): ottimizzo il punteggio.`;
   const lungo = c => `${E.num(c)} ${E.COL_NAME[E.col(c)]}`;
   const etich = m => (m.type === "play" ? "Gioca " : "Scarta ") + m.cards.map(lungo).join(" · ");
@@ -39,6 +52,6 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
   return {
     mossa: best, titolo: etich(best), perche, avviso,
     alternative: ord.slice(1, 4).map(m => ({nome: (m.type === "play" ? "Gioca " : "Scarta ") + m.cards.map(E.cname).join(" "), pts: m.pts, p400: m.p400, p300: m.p300})),
-    p400: best.p400, p300: best.p300, oroAperto, argAperto, targetEff: target, esatto,
+    p400: best.p400, p300: best.p300, oroAperto, argAperto, targetEff: target, esatto, termina, terminaPerche, maxDisp,
   };
 }

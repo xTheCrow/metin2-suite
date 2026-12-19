@@ -4,7 +4,7 @@ import * as E from "./engine.js";
 
 export class Partita {
   static CONFERME = 2;                                  // frame uguali di fila prima di accettare una lettura
-  constructor() { this.reset(); }
+  constructor() { this.nPartita = 0; this.puntiPrecedente = 0; this.reset(); }   // per lo storico: partite iniziate, punti della precedente
   reset() {
     this.mano = []; this.usate = new Set(); this.mazzoX = null; this.punti = 0; this.inferite = new Set();
     this.cand = null; this.nCand = 0; this.candPunti = null; this.nPunti = 0; this.iniziata = false;
@@ -39,8 +39,10 @@ export class Partita {
     for (const c of inf) this.sospette.add(c);
 
     let cambiato = false;
+    const puntiPrima = this.punti;                 // per lo storico, prima che la nuova partita lo azzeri
     if (punti !== null && this.nPunti >= Partita.CONFERME && punti % 10 === 0 && punti !== this.punti && (punti > this.punti || (x === 24 && !ids.length) || this.nPunti >= 4)) { this.punti = punti; cambiato = true; }
     if ((x === 24 && !ids.length && (this.iniziata || this.mano.length || this.usate.size)) || (this.mazzoX !== null && x > this.mazzoX)) {   // nuova partita (o mazzo rimescolato)
+      this.puntiPrecedente = puntiPrima; this.nPartita++;
       this.reset(); this.punti = (punti !== null && punti % 10 === 0 && punti < 300) ? punti : 0; this.cand = null; if (x === 24) this.mazzoX = 24; return true;
     }
     const stabile = [...ids].sort((a, b) => a - b);

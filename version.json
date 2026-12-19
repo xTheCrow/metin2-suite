@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.2",
+  "versione": "1.9.3",
   "zip": "metin2_suite_update.zip",
-  "sha256": "f9b04899f3ecea0fc99ad23b369b2c43ec6e63fd8c1df540edd323f0592f4c21",
+  "sha256": "cbd4317b6bcbc70980735fd056c32fa6f5383d5ae7a66004320b437e619b095b",
   "novita": [
-    "Okey: pannello riducibile a icona (pulsante in alto a destra o tasto I; clic sull'icona per riaprire)"
+    "Okey: consiglio «Termina» quando argento fatto e oro impossibile (o oro gia' fatto); storico conta anche le partite chiuse con Termina"
   ],
   "richiede_installa": false
 }
