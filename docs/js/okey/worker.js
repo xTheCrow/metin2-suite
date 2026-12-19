@@ -5,7 +5,7 @@ import {calcolaConsiglio} from "./consiglio.js";
 import * as E from "./engine.js";
 
 let visione = null, partita = new Partita(), cache = {chiave: null, target: null, soglia: null, consiglio: null};
-let fineRegistrata = false, mancante = false;
+let fineRegistrata = false, mancante = false, bloccataLoggata = false;
 
 async function immagine(url) {
   const bmp = await createImageBitmap(await (await fetch(url)).blob());
@@ -34,7 +34,11 @@ onmessage = async ev => {
       while (partita.rettifiche.length) log.push("RETTIFICA " + partita.rettifiche.shift());
       if (cambiato) log.push(`STATO mano=[${partita.mano.map(E.cname)}] X=${partita.mazzoX} punti=${partita.punti} usate=${partita.usate.size} mancanti=${partita.mancanti}`
         + (JSON.stringify(prima[0]) !== JSON.stringify(partita.mano) ? ` (prima [${prima[0].map(E.cname)}])` : ""));
-      const fase = partita.fase(); let consiglio = null;
+      let fase = partita.fase(), consiglio = null;
+      if (partita.bloccata) {           // carte cambiate ma contatore X illeggibile: niente consiglio vecchio
+        fase = "lettura";
+        if (!bloccataLoggata) { bloccataLoggata = true; log.push(`MAZZO ILLEGGIBILE carte lette [${lettura.mano.filter(s => s && s !== "ignota").map(s => E.cname(E.cid(s.num, s.col)))}] mano memorizzata [${partita.mano.map(E.cname)}]`); }
+      } else bloccataLoggata = false;
       if (fase === "consiglio") {
         const chiave = partita.statoChiave();
         if (cache.chiave === chiave && cache.target === m.target && cache.soglia === m.soglia) consiglio = cache.consiglio;

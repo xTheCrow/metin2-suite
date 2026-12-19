@@ -47,6 +47,7 @@ _GLIFI = {k: np.array([[c == "#" for c in r] for r in v], dtype=bool)
           for k, v in _GLIFI_TXT.items()}
 SOGLIA_CIFRA = 110
 DIST_MAX_CIFRA = 2
+AREA_MIN_CIFRA = 5          # pixel: sotto e' rumore (la cifra "1" ne ha 9)
 
 
 def leggi_cifre(schermo, x0, y0, w, h):
@@ -60,7 +61,10 @@ def leggi_cifre(schermo, x0, y0, w, h):
     n_comp, etich, stat, _ = cv2.connectedComponentsWithStats(
         acceso.astype(np.uint8), connectivity=8)
     for k in range(1, n_comp):
-        if stat[k, cv2.CC_STAT_HEIGHT] > 7 or stat[k, cv2.CC_STAT_WIDTH] > 30:
+        # via i pezzi troppo grandi (bordi, decorazioni) e i puntini isolati (neve/scintille delle decorazioni):
+        # la cifra piu' piccola ("1") ha 9 pixel, quindi meno di 5 pixel non e' mai una cifra
+        if stat[k, cv2.CC_STAT_HEIGHT] > 7 or stat[k, cv2.CC_STAT_WIDTH] > 30 or \
+                stat[k, cv2.CC_STAT_AREA] < AREA_MIN_CIFRA:
             acceso[etich == k] = False
     righe = np.where(acceso.any(axis=1))[0]
     if righe.size == 0 or righe.max() - righe.min() + 1 > 7:

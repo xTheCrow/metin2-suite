@@ -215,6 +215,7 @@ def ciclo_cattura(stato: Stato, immagine=None):
     stato.storico = _carica_storico()
     cache = {"chiave": None, "target": None, "consiglio": None, "calcolo": False}
     fine_registrata = False
+    bloccata_loggata = False
     mancante = False
     ultimo_snapshot = 0.0
 
@@ -267,6 +268,19 @@ def ciclo_cattura(stato: Stato, immagine=None):
                             + (f" (prima {prima})" if prima[0] != partita.mano else ""))
 
                     fase = partita.fase()
+                    if partita.bloccata:
+                        # carte cambiate ma contatore X illeggibile: niente consiglio vecchio
+                        fase = "lettura"
+                        if not bloccata_loggata:
+                            bloccata_loggata = True
+                            nome = f"mazzo_illeggibile_{datetime.datetime.now():%H%M%S}.png"
+                            x, y = lettura["origine"]
+                            cv2.imwrite(os.path.join(CARTELLA_LOG, nome),
+                                        schermo[max(0, y - 230):y + 40, max(0, x - 160):x + 190])
+                            log(f"MAZZO ILLEGGIBILE  carte lette {[E.cname(E.cid(s['num'], s['col'])) for s in lettura['mano'] if isinstance(s, dict)]} "
+                                f"mano memorizzata {[E.cname(c) for c in partita.mano]}  salvato log/{nome}")
+                    else:
+                        bloccata_loggata = False
                     with stato.lock:
                         target = stato.target
                         soglia = stato.soglia
@@ -662,6 +676,8 @@ class Finestra:
         if fase == "consiglio" and cons:
             sez = cons.get("spiegazione") or []
             self._scrivi_spiegazione(sez, "Spiegazione non disponibile per questa mano.")
+        elif fase == "lettura":
+            self._scrivi_spiegazione([], "Il contatore del mazzo non si legge: spiegazione sospesa.")
         elif fase == "pesca":
             self._scrivi_spiegazione([], "Devi prima pescare: la spiegazione arriva con il prossimo consiglio.")
         elif fase == "fine":
@@ -703,7 +719,16 @@ class Finestra:
         elif d["mancanti"] < 0:
             avvisi.append("⚠️ più carte viste di quelle pescate: lettura incoerente")
 
-        if fase == "pesca":
+        if fase == "lettura":
+            self.l_titolo.config(text="Non leggo il mazzo", fg=COL_MUTO)
+            self.l_sotto.config(text="consiglio sospeso finché il contatore X non si legge", fg="#ff8070")
+            self.l_perche.config(text="Le carte sono cambiate ma il numero del mazzo (X) non si legge: "
+                                      "non mostro il consiglio della mano precedente. Se resta così, "
+                                      "manda la cartella log.")
+            self.l_alt.config(text="")
+            for l in (self.l_p400, self.l_p300):
+                l.config(text="—")
+        elif fase == "pesca":
             n = d["da_pescare"]
             self.l_titolo.config(text=f"Pesca {n} cart{'a' if n == 1 else 'e'}", fg=COL_ORO)
             self.l_sotto.config(text="clicca il mazzo nel gioco", fg=COL_MUTO)

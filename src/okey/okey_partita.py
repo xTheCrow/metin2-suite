@@ -31,6 +31,7 @@ class Partita:
         self.permanenza = {}     # id carta -> frame confermati passati in mano
         self.sospette = set()    # carte lette per deduzione (5/8): le piu' a rischio di errore
         self.rettifiche = []     # messaggi su carte "fantasma" tolte dal conto (li legge l'overlay per il log)
+        self.disallineate = 0    # frame di fila con carte diverse dalla mano memorizzata ma mazzo (X) illeggibile
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -56,7 +57,11 @@ class Partita:
         ids, inf, ok = self._carte(lettura)
         x, punti = lettura["mazzo"], lettura["punti"]
         if not ok or x is None:
+            # carte cambiate ma contatore X illeggibile: lo stato memorizzato e' vecchio (vedi `bloccata`)
+            if ok and x is None and sorted(ids) != sorted(self.mano):
+                self.disallineate += 1
             return False
+        self.disallineate = 0
 
         chiave = (tuple(sorted(ids)), x)
         if chiave == self.cand:
@@ -127,6 +132,12 @@ class Partita:
         return True
 
     # ------------------------------------------------------------------
+    @property
+    def bloccata(self):
+        """Le carte in gioco non sono piu' quelle memorizzate ma il mazzo non si legge: il consiglio sarebbe
+        quello della mano precedente, quindi va sospeso (~1 s di letture coerenti a 3 frame/s)."""
+        return self.disallineate >= 3
+
     @property
     def mazzo_ignoto(self):
         """Carte non ancora viste (mazzo + eventuali carte uscite senza che le vedessimo)."""

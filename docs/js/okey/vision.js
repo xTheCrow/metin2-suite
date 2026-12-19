@@ -41,6 +41,7 @@ function componenti(m, W, H, conn8) {
 }
 
 /** Numero scritto col carattere a pixel; null se qualcosa non torna. */
+const AREA_MIN_CIFRA = 5;     // pixel: sotto e' rumore
 export function leggiCifre(img, x0, y0, w, h) {
   if (x0 < 0 || y0 < 0) return null;
   w = Math.min(w, img.width - x0); h = Math.min(h, img.height - y0); if (w <= 0 || h <= 0) return null;
@@ -50,7 +51,8 @@ export function leggiCifre(img, x0, y0, w, h) {
     ac[y * w + x] = Math.max(img.data[i], img.data[i + 1], img.data[i + 2]) > SOGLIA_CIFRA ? 1 : 0;
   }
   const {lab, n, stat} = componenti(ac, w, h, true);
-  for (let k = 1; k <= n; k++) if (stat[k].h > 7 || stat[k].w > 30) for (let i = 0; i < ac.length; i++) if (lab[i] === k) ac[i] = 0;
+  // via i pezzi troppo grandi (bordi, decorazioni) e i puntini isolati (neve/scintille): la cifra "1" ha 9 pixel
+  for (let k = 1; k <= n; k++) if (stat[k].h > 7 || stat[k].w > 30 || stat[k].area < AREA_MIN_CIFRA) for (let i = 0; i < ac.length; i++) if (lab[i] === k) ac[i] = 0;
   let rmin = h, rmax = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ac[y * w + x]) { if (y < rmin) rmin = y; if (y > rmax) rmax = y; }
   if (rmax < 0 || rmax - rmin + 1 > 7) return null;
   const A = []; for (let r = 0; r < 7; r++) { const row = new Array(w).fill(false); if (rmin + r < h) for (let x = 0; x < w; x++) row[x] = !!ac[(rmin + r) * w + x]; A.push(row); }

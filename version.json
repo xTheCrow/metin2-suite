@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.0",
+  "versione": "1.9.1",
   "zip": "metin2_suite_update.zip",
-  "sha256": "d753224f7c0bc2a55aed6d901846550421c28cc5fcb87faa84901e67ec2f4752",
+  "sha256": "8b31beb224d7b88ff51b967834d5c45b39867c6a769f5f5badd8ebcdfc41d1da",
   "novita": [
-    "Okey: calcolo esatto nel finale (mazzo <= 9): % vere e mossa ottima; etichetta esatte/stimate"
+    "Okey: contatore del mazzo letto anche con puntini/scintille accanto alle cifre; consiglio sospeso se le carte cambiano ma il mazzo non si legge"
   ],
   "richiede_installa": false
 }

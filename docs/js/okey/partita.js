@@ -9,6 +9,7 @@ export class Partita {
     this.mano = []; this.usate = new Set(); this.mazzoX = null; this.punti = 0; this.inferite = new Set();
     this.cand = null; this.nCand = 0; this.candPunti = null; this.nPunti = 0; this.iniziata = false;
     this.permanenza = new Map(); this.sospette = new Set(); this.rettifiche = [];
+    this.disallineate = 0;   // frame di fila con carte diverse dalla mano memorizzata ma mazzo (X) illeggibile
   }
   static carte(lettura) {
     const ids = [], inf = new Set(); let ok = true;
@@ -23,7 +24,13 @@ export class Partita {
   /** Integra un frame. true se lo stato stabile e' cambiato. */
   aggiorna(lettura) {
     const {ids, inf, ok} = Partita.carte(lettura), x = lettura.mazzo, punti = lettura.punti;
-    if (!ok || x === null) return false;
+    if (!ok || x === null) {
+      // carte cambiate ma contatore X illeggibile: lo stato memorizzato e' vecchio (vedi `bloccata`)
+      const a = [...ids].sort((p, q) => p - q), b = [...this.mano].sort((p, q) => p - q);
+      if (ok && x === null && JSON.stringify(a) !== JSON.stringify(b)) this.disallineate++;
+      return false;
+    }
+    this.disallineate = 0;
     const chiave = JSON.stringify([[...ids].sort((a, b) => a - b), x]);
     if (chiave === this.cand) this.nCand++; else { this.cand = chiave; this.nCand = 1; }
     if (punti !== null) { if (punti === this.candPunti) this.nPunti++; else { this.candPunti = punti; this.nPunti = 1; } }
@@ -54,6 +61,8 @@ export class Partita {
     this.rettifiche.push(`letture incoerenti: tolte dal conto [${tolte.map(E.cname)}] (eccesso ${eccesso}, X=${this.mazzoX}, mano=${this.mano.length})`);
     return true;
   }
+  /** carte in gioco diverse da quelle memorizzate ma mazzo illeggibile: il consiglio sarebbe quello vecchio */
+  get bloccata() { return this.disallineate >= 3; }
   get mazzoIgnoto() { return Array.from({length: 24}, (_, c) => c).filter(c => !this.usate.has(c) && !this.mano.includes(c)); }
   get mancanti() { return this.mazzoX === null ? 0 : (24 - this.mazzoX) - (this.usate.size + this.mano.length); }
   fase() {
