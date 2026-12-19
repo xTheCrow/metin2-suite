@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.1",
+  "versione": "1.9.2",
   "zip": "metin2_suite_update.zip",
-  "sha256": "8b31beb224d7b88ff51b967834d5c45b39867c6a769f5f5badd8ebcdfc41d1da",
+  "sha256": "f9b04899f3ecea0fc99ad23b369b2c43ec6e63fd8c1df540edd323f0592f4c21",
   "novita": [
-    "Okey: contatore del mazzo letto anche con puntini/scintille accanto alle cifre; consiglio sospeso se le carte cambiano ma il mazzo non si legge"
+    "Okey: pannello riducibile a icona (pulsante in alto a destra o tasto I; clic sull'icona per riaprire)"
   ],
   "richiede_installa": false
 }

@@ -358,6 +358,10 @@ class Finestra:
         barra.pack(fill="x")
         tk.Label(barra, text=natale.titolo("OKEY  ·  xTheCrow"), bg=COL_PANEL, fg=COL_MUTO,
                  font=("Segoe UI", 8, "bold")).pack(side="left")
+        self.l_icona = tk.Label(barra, text=" ▁ ", bg="#3a2c10", fg=COL_ORO, cursor="hand2",
+                                font=("Segoe UI", 8, "bold"))
+        self.l_icona.pack(side="right", padx=(10, 0))
+        self.l_icona.bind("<ButtonRelease-1>", lambda e: self._riduci())
         self.l_target = tk.Label(barra, text="", bg=COL_PANEL, fg=COL_ORO,
                                  font=("Segoe UI", 8, "bold"))
         self.l_target.pack(side="right")
@@ -369,7 +373,7 @@ class Finestra:
                                       font=("Segoe UI", 8, "bold"))
         self.l_spieg_tasto.pack(side="right", padx=(8, 0))
         self.l_spieg_tasto.bind("<Button-1>", lambda e: self._tasto_spiegazione())
-        tk.Label(barra, text="trascina · O oro · A argento · D dinamico · M riquadri · S spiegazione · Esc   ", bg=COL_PANEL,
+        tk.Label(barra, text="trascina · O/A/D obiettivo · M riquadri · S spiegazione · I icona · Esc   ", bg=COL_PANEL,
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
@@ -428,7 +432,12 @@ class Finestra:
         self._mostra_stato_riquadri()
         for k in "mM":
             self.root.bind(f"<KeyPress-{k}>", lambda e: self._tasto_marcatore())
+        self._crea_icona()
+        for k in "iI":
+            self.root.bind(f"<KeyPress-{k}>", lambda e: self._riduci())
         self.root.focus_force()
+        if _carica_opzioni().get("ridotto"):
+            self.root.after(300, self._riduci)
         self._aggiorna()
 
 
@@ -468,7 +477,7 @@ class Finestra:
 
     def _aggancia_spiegazione(self):
         """Mette il modulo subito sotto il pannello principale (stessa larghezza), anche mentre lo trascini."""
-        if not self.spieg_attiva:
+        if not self.spieg_attiva or getattr(self, "ridotto", False):
             return
         try:
             x, y = self.root.winfo_x(), self.root.winfo_y()
@@ -483,8 +492,9 @@ class Finestra:
                                   fg=COL_VERDE if self.spieg_attiva else COL_MUTO)
         if self.spieg_attiva:
             self.l_spieg_stato.config(text="S · nascondi")
-            self.spieg.deiconify()
-            self._aggancia_spiegazione()
+            if not getattr(self, "ridotto", False):
+                self.spieg.deiconify()
+                self._aggancia_spiegazione()
         else:
             self.l_spieg_stato.config(text="")
             self.spieg.withdraw()
@@ -524,6 +534,80 @@ class Finestra:
         t.update_idletasks()
         self._aggancia_spiegazione()
 
+    # ------------------------------------------------------------------
+    # Pannello ridotto a icona (scelta dell'utente: pulsante ▁ o tasto I; clic sull'icona per riaprire)
+    # ------------------------------------------------------------------
+    def _crea_icona(self):
+        self.ridotto = False
+        w = self.icona = tk.Toplevel(self.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg=natale.bordo_colore(COL_RIM))
+        corpo = tk.Frame(w, bg=COL_PANEL, padx=8, pady=5, cursor="hand2")
+        corpo.pack(fill="both", expand=True, padx=2 if natale.NATALE else 1, pady=2 if natale.NATALE else 1)
+        tk.Label(corpo, text=natale.titolo("OKEY"), bg=COL_PANEL, fg=COL_ORO,
+                 font=("Segoe UI", 9, "bold")).pack()
+        self.l_icona_stato = tk.Label(corpo, text="", bg=COL_PANEL, fg=COL_VERDE, font=("Segoe UI", 7, "bold"))
+        self.l_icona_stato.pack()
+        tk.Label(corpo, text="clic: apri", bg=COL_PANEL, fg="#5a4a2a", font=("Segoe UI", 7)).pack()
+
+        def lega(x):
+            x.bind("<Button-1>", self._icona_premi)
+            x.bind("<B1-Motion>", self._icona_trascina)
+            x.bind("<ButtonRelease-1>", self._icona_rilascia)
+            for f in x.winfo_children():
+                lega(f)
+        lega(w)
+        w.withdraw()
+
+    def _icona_premi(self, e):
+        self._idx, self._idy = e.x_root - self.icona.winfo_x(), e.y_root - self.icona.winfo_y()
+        self._ipartenza, self._imosso = (e.x_root, e.y_root), False
+
+    def _icona_trascina(self, e):
+        if abs(e.x_root - self._ipartenza[0]) + abs(e.y_root - self._ipartenza[1]) > 4:
+            self._imosso = True
+        if self._imosso:
+            self.icona.geometry(f"+{e.x_root - self._idx}+{e.y_root - self._idy}")
+
+    def _icona_rilascia(self, _e):
+        if getattr(self, "_imosso", False):
+            _salva_opzioni({**_carica_opzioni(), "icona_pos": [self.icona.winfo_x(), self.icona.winfo_y()]})
+        else:
+            self._ripristina()
+
+    def _aggiorna_icona(self):
+        on = self.marcatore_attivo
+        self.l_icona_stato.config(text="riquadri ON" if on else "riquadri OFF",
+                                  fg=COL_VERDE if on else "#ff8070")
+
+    def _riduci(self):
+        if self.ridotto:
+            return
+        self.ridotto = True
+        _salva_opzioni({**_carica_opzioni(), "ridotto": True})
+        pos = _carica_opzioni().get("icona_pos")
+        x, y = (pos if pos else (self.root.winfo_x(), self.root.winfo_y()))
+        self._aggiorna_icona()
+        self.icona.geometry(f"+{int(x)}+{int(y)}")
+        self.root.withdraw()
+        self.spieg.withdraw()
+        self.icona.deiconify()
+        self.icona.attributes("-topmost", True)
+        self.icona.lift()
+
+    def _ripristina(self):
+        if not self.ridotto:
+            return
+        self.ridotto = False
+        _salva_opzioni({**_carica_opzioni(), "ridotto": False})
+        self.icona.withdraw()
+        self.root.deiconify()
+        self.root.attributes("-topmost", True)
+        self.root.lift()
+        self._mostra_stato_spiegazione()
+        self.root.focus_force()
+
     def _cella(self, padre, etichetta):
         f = tk.Frame(padre, bg=COL_PANEL)
         f.pack(side="left", expand=True, fill="x")
@@ -546,6 +630,8 @@ class Finestra:
         on = self.marcatore_attivo
         self.l_riquadri.config(text="RIQUADRI IN GIOCO: " + ("ON" if on else "OFF"),
                                fg=COL_VERDE if on else COL_MUTO)
+        if hasattr(self, "l_icona_stato"):
+            self._aggiorna_icona()
 
     def _aggiorna_marcatore(self, dati, fresco):
         if not (self.marcatore_attivo and fresco and isinstance(dati, dict)):
@@ -598,10 +684,11 @@ class Finestra:
 
     def _chiudi(self):
         self.stato.attivo = False
-        try:
-            self.spieg.destroy()
-        except Exception:
-            pass
+        for w in (getattr(self, "spieg", None), getattr(self, "icona", None)):
+            try:
+                w.destroy()
+            except Exception:
+                pass
         self.root.destroy()
 
     # ------------------------------------------------------------------
