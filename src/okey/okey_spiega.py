@@ -79,7 +79,9 @@ def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, to
 
     # ---- 1. situazione e obiettivo -------------------------------------------------------
     r = []
-    if dinamico:
+    if punti >= 300:
+        r.append("Obiettivo oro (400): l'argento è già fatto, quindi è l'unica cosa che resta da guadagnare.")
+    elif dinamico:
         r.append(f"Modalità dinamica: obiettivo {nome_ob}" + (
             f", perché la miglior mossa ha più del {soglia * 100:.0f}% di probabilità di arrivare a 400."
             if obiettivo == 400 else f", perché nessuna mossa supera il {soglia * 100:.0f}% di probabilità di arrivare a 400."))
@@ -148,8 +150,8 @@ def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, to
         gap = best[prim] - m[prim]
         riga = (f"{_etich(m)}: argento {_pp(m['p300'])}, oro {_pp(m['p400'])}, media {m['mean']:.0f}")
         if abs(gap) <= tol:
-            riga += (f" → alla pari con la consigliata su {'oro' if obiettivo >= 400 else 'argento'}; "
-                     f"decide il punteggio medio ({best['mean']:.0f} contro {m['mean']:.0f}).")
+            riga += (f" → alla pari con la consigliata su {'oro' if obiettivo >= 400 else 'argento'}: "
+                     f"va bene anche questa; a parità scelgo più punti medi ({best['mean']:.0f} contro {m['mean']:.0f}).")
         else:
             riga += f" → {gap * 100:.1f} punti percentuali in meno su {'oro' if obiettivo >= 400 else 'argento'}."
             if obiettivo < 400 and m["p400"] > best["p400"] + tol:

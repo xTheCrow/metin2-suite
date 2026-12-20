@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.3",
+  "versione": "1.9.4",
   "zip": "metin2_suite_update.zip",
-  "sha256": "cbd4317b6bcbc70980735fd056c32fa6f5383d5ae7a66004320b437e619b095b",
+  "sha256": "ce38cc1272a7c19759ef66c90737a26ffefaa19b944ba2a7ee7018514eb320d6",
   "novita": [
-    "Okey: consiglio «Termina» quando argento fatto e oro impossibile (o oro gia' fatto); storico conta anche le partite chiuse con Termina"
+    "Okey: con argento gia' fatto l'obiettivo e' sempre l'oro (anche in dinamico); mosse alla pari dichiarate equivalenti"
   ],
   "richiede_installa": false
 }

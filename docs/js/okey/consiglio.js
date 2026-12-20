@@ -19,6 +19,7 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
   if (!res) res = E.evaluate(mano, deck, p.punti, {sims: SIMULAZIONI, deckLen: p.mazzoX});
   if (!res.length) return null;
   if (target === 0) target = Math.max(...res.map(r => r.p400)) > soglia ? 400 : 300;       // dinamico: decide a ogni mossa
+  if (p.punti >= 300) target = 400;          // argento gia' fatto: l'unica cosa che resta da guadagnare e' l'oro
   const rk = esatto ? X.rankEsatto(res, target) : E.rankMoves(res, SIMULAZIONI, target), ord = rk.sorted, best = ord[0], nxt = ord.length > 1 ? ord[1] : null, crit = rk.criterion, tol = rk.tol;
   const maxDisp = p.punti + E.maxRemaining(E.maskOf(mano) | E.maskOf(deck));
   const oroAperto = p.punti >= 400 || maxDisp >= 400, argAperto = p.punti >= 300 || maxDisp >= 300;
@@ -45,7 +46,7 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
   else if (crit === "mean") perche = `Batte "${etich(nxt).toLowerCase()}" di ${Math.round(best.mean - nxt.mean)} punti di media.`;
   else {
     const gap = best[crit] - nxt[crit], cosa = crit === "p400" ? "sull'oro" : "sull'argento";
-    perche = gap <= tol ? `Alla pari con "${etich(nxt).toLowerCase()}" ${cosa}: decide il punteggio medio.`
+    perche = gap <= tol ? `Alla pari con "${etich(nxt).toLowerCase()}" ${cosa}${esatto ? " (stessa identica probabilità)" : ""}: va bene anche quella; a parità scelgo più punti medi.`
                         : `Preferita a "${etich(nxt).toLowerCase()}" di ${(gap * 100).toFixed(1)} pp ${cosa}.`;
   }
   if (best.type === "play") perche += ` Vale +${best.pts} pt (${E.tripleKind(best.cards)}).`;

@@ -115,6 +115,8 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     dinamico = target == 0
     if target == 0:                      # dinamico: decide a ogni mossa
         target = 400 if max(r["p400"] for r in res) > soglia else 300
+    if p.punti >= 300:                   # argento gia' fatto: l'unica cosa che resta da guadagnare e' l'oro
+        target = 400
     rk = okey_esatto.rank_esatto(res, target) if esatto else E.rank_moves(res, SIMULAZIONI, target)
     ordinate = rk["sorted"]
     best = ordinate[0]
@@ -171,7 +173,9 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     else:
         gap = best[crit] - nxt[crit]
         cosa = "sull'oro" if crit == "p400" else "sull'argento"
-        perche = (f'Alla pari con "{etich(nxt).lower()}" {cosa}: decide il punteggio medio.'
+        perche = (f'Alla pari con "{etich(nxt).lower()}" {cosa}' +
+                  (" (stessa identica probabilità)" if esatto else "") +
+                  ': va bene anche quella; a parità scelgo più punti medi.'
                   if gap <= tol else
                   f'Preferita a "{etich(nxt).lower()}" di {gap * 100:.1f} pp {cosa}.')
     if best["type"] == "play":
