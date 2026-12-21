@@ -380,7 +380,7 @@ def ciclo_cattura(stato: Stato, immagine=None):
                             "orig_schermo": (monitor["left"], monitor["top"]) if monitor else (0, 0),
                             "mazzo": partita.mazzo_x, "mancanti": partita.mancanti,
                             "da_pescare": partita.da_pescare(),
-                            "inferite": sorted(partita.inferite),
+                            "inferite": sorted(partita.inferite), "usate": sorted(partita.usate),
                             "consiglio": consiglio, "esito": partita.esito(),
                             "calcolo": fase == "consiglio" and consiglio is None,
                         }
@@ -437,7 +437,7 @@ class Finestra:
                                       font=("Segoe UI", 8, "bold"))
         self.l_spieg_tasto.pack(side="right", padx=(8, 0))
         self.l_spieg_tasto.bind("<Button-1>", lambda e: self._tasto_spiegazione())
-        tk.Label(barra, text="trascina · O/A/D obiettivo · M riquadri · S spiegazione · I icona · Esc   ", bg=COL_PANEL,
+        tk.Label(barra, text="trascina · O/A/D obiettivo · M riquadri · S carte · I icona · Esc   ", bg=COL_PANEL,
                  fg="#5a4a2a", font=("Segoe UI", 7)).pack(side="right")
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(7, 9))
 
@@ -517,24 +517,42 @@ class Finestra:
         w.configure(bg=natale.bordo_colore(COL_RIM))
         corpo = tk.Frame(w, bg=COL_PANEL, padx=12, pady=8)
         corpo.pack(fill="both", expand=True, padx=1, pady=1)
+        self.scheda = _carica_opzioni().get("modulo_scheda", "carte")
+        self._matrice_chiave = None
         testa = tk.Frame(corpo, bg=COL_PANEL)
         testa.pack(fill="x")
-        tk.Label(testa, text="SPIEGAZIONE · perché questa mossa", bg=COL_PANEL, fg=COL_MUTO,
-                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        self.l_schede = {}
+        for nome, testo in (("carte", "CARTE DEL MAZZO"), ("spiegazione", "SPIEGAZIONE")):
+            l = tk.Label(testa, text=testo, bg=COL_PANEL, cursor="hand2", font=("Segoe UI", 8, "bold"), padx=6)
+            l.pack(side="left")
+            l.bind("<Button-1>", lambda e, n=nome: self._cambia_scheda(n))
+            self.l_schede[nome] = l
         self.l_spieg_stato = tk.Label(testa, text="", bg=COL_PANEL, fg="#5a4a2a", cursor="hand2",
                                       font=("Segoe UI", 7))
         self.l_spieg_stato.pack(side="right")
         self.l_spieg_stato.bind("<Button-1>", lambda e: self._tasto_spiegazione())
         tk.Frame(corpo, bg=COL_RIM, height=1).pack(fill="x", pady=(5, 5))
+        self.contenuto = corpo
+        # --- matrice delle 24 carte
+        self.f_carte = tk.Frame(corpo, bg=COL_PANEL)
+        self.c_matrice = tk.Canvas(self.f_carte, width=700, height=200, bg=COL_PANEL, highlightthickness=0)
+        self.c_matrice.pack(anchor="w")
+        self.l_matrice = tk.Label(self.f_carte, text="", bg=COL_PANEL, fg=COL_TXT, font=("Segoe UI", 9),
+                                  justify="left", anchor="w", wraplength=760)
+        self.l_matrice.pack(fill="x", pady=(4, 0))
+        self.l_matrice_avv = tk.Label(self.f_carte, text="", bg=COL_PANEL, fg="#ff8070", font=("Segoe UI", 8),
+                                      justify="left", anchor="w", wraplength=760)
+        self.l_matrice_avv.pack(fill="x")
+        # --- spiegazione testuale
         self.t_spieg = tk.Text(corpo, width=52, height=1, bg=COL_PANEL, fg=COL_TXT, bd=0,
                                highlightthickness=0, wrap="word", font=("Segoe UI", 9),
                                cursor="arrow", padx=0, pady=0, spacing1=1, spacing3=1)
-        self.t_spieg.pack(fill="both", expand=True)
         self.t_spieg.tag_configure("h", foreground=COL_ORO, font=("Segoe UI", 9, "bold"), spacing1=6)
         self.t_spieg.tag_configure("r", foreground=COL_TXT)
         self.t_spieg.tag_configure("sub", foreground=COL_MUTO, lmargin1=14, lmargin2=14,
                                    font=("Segoe UI", 8))
         self.t_spieg.config(state="disabled")
+        self._mostra_scheda()
         self.root.bind("<Configure>", lambda e: self._aggancia_spiegazione(), add="+")
         self._aggancia_spiegazione()
         self._mostra_stato_spiegazione()
@@ -552,7 +570,8 @@ class Finestra:
             pass
 
     def _mostra_stato_spiegazione(self):
-        self.l_spieg_tasto.config(text="SPIEGAZIONE: " + ("ON" if self.spieg_attiva else "OFF"),
+        nome = "CARTE" if getattr(self, "scheda", "carte") == "carte" else "SPIEGAZIONE"
+        self.l_spieg_tasto.config(text=f"{nome}: " + ("ON" if self.spieg_attiva else "OFF"),
                                   fg=COL_VERDE if self.spieg_attiva else COL_MUTO)
         if self.spieg_attiva:
             self.l_spieg_stato.config(text="S · nascondi")
@@ -562,6 +581,100 @@ class Finestra:
         else:
             self.l_spieg_stato.config(text="")
             self.spieg.withdraw()
+
+    def _mostra_scheda(self):
+        for nome, l in self.l_schede.items():
+            l.config(fg=COL_ORO if nome == self.scheda else "#5a4a2a")
+        if self.scheda == "carte":
+            self.t_spieg.pack_forget()
+            self.f_carte.pack(fill="both", expand=True)
+        else:
+            self.f_carte.pack_forget()
+            self.t_spieg.pack(fill="both", expand=True)
+        self._spieg_chiave = self._matrice_chiave = None
+
+    def _cambia_scheda(self, nome):
+        if nome == self.scheda:
+            return
+        self.scheda = nome
+        _salva_opzioni({**_carica_opzioni(), "modulo_scheda": nome})
+        self._mostra_scheda()
+        self._mostra_stato_spiegazione()
+        with self.stato.lock:
+            dati, fresco = self.stato.dati, time.time() - self.stato.ultimo_ok < 3.0
+        self._aggiorna_spiegazione(dati if fresco else None)
+        self.root.after(30, self._aggancia_spiegazione)
+
+    # colori spenti per le carte gia' uscite
+    COL_SPENTE = ("#2c4a68", "#683030", "#6a5a24")
+
+    def _disegna_matrice(self, dati):
+        """Le 24 carte (righe = colori, colonne = numeri): in mano, uscite, ancora da uscire."""
+        attivo = isinstance(dati, dict) and dati.get("fase") not in (None, "attesa")
+        mano = set(dati.get("mano") or []) if attivo else set()
+        usate = set(dati.get("usate") or []) if attivo else set()
+        inferite = set(dati.get("inferite") or []) if attivo else set()
+        mancanti = (dati.get("mancanti") or 0) if attivo else 0
+        mazzo = dati.get("mazzo") if attivo else None
+        chiave = (attivo, tuple(sorted(mano)), tuple(sorted(usate)), tuple(sorted(inferite)), mancanti, mazzo)
+        if chiave == self._matrice_chiave:
+            return
+        self._matrice_chiave = chiave
+        c = self.c_matrice
+        c.delete("all")
+        LX, TY, W, H, G = 58, 18, 42, 50, 6           # colonna etichette, riga numeri, carta, spazio
+        for n in range(1, 9):
+            c.create_text(LX + (n - 1) * (W + G) + W / 2, 8, text=str(n), fill=COL_MUTO, font=("Segoe UI", 8, "bold"))
+        da_uscire = 0
+        for col, nome in enumerate(E.COL_NAME):
+            y0 = TY + col * (H + G)
+            c.create_text(LX - 8, y0 + H / 2, text=nome, fill=COL_CARTE[col], anchor="e", font=("Segoe UI", 8, "bold"))
+            for n in range(1, 9):
+                cid = E.cid(n, col)
+                x0 = LX + (n - 1) * (W + G)
+                if cid in usate:                       # uscita: spenta e barrata
+                    c.create_rectangle(x0, y0, x0 + W, y0 + H, fill="#1c140a", outline="#3a2e1c")
+                    c.create_text(x0 + W / 2, y0 + H / 2, text=str(n), fill=self.COL_SPENTE[col],
+                                  font=("Georgia", 15, "bold"))
+                    c.create_line(x0 + 4, y0 + H - 4, x0 + W - 4, y0 + 4, fill="#5a4a2a", width=2)
+                else:
+                    in_mano = cid in mano
+                    if not in_mano:
+                        da_uscire += 1
+                    c.create_rectangle(x0, y0, x0 + W, y0 + H, fill=COL_CARTE[col],
+                                       outline=COL_VERDE if in_mano else "#10202a", width=4 if in_mano else 1)
+                    c.create_text(x0 + W / 2, y0 + H / 2, text=str(n), fill="white", font=("Georgia", 15, "bold"))
+                    if cid in inferite:
+                        c.create_text(x0 + W - 6, y0 + 8, text="?", fill="white", font=("Segoe UI", 8, "bold"))
+        # legenda
+        lx = LX + 8 * (W + G) + 24
+        for i, (fill, out, wd, testo) in enumerate((
+                (COL_CARTE[0], COL_VERDE, 3, "in mano"),
+                (COL_CARTE[0], "#10202a", 1, "ancora da uscire"),
+                ("#1c140a", "#3a2e1c", 1, "già uscita (giocata o scartata)"))):
+            y = TY + 6 + i * 26
+            c.create_rectangle(lx, y, lx + 16, y + 20, fill=fill, outline=out, width=wd)
+            if i == 2:
+                c.create_line(lx + 2, y + 18, lx + 14, y + 2, fill="#5a4a2a", width=2)
+            c.create_text(lx + 24, y + 10, text=testo, fill=COL_TXT, anchor="w", font=("Segoe UI", 8))
+        c.create_text(lx, TY + 6 + 3 * 26 + 4, text="? = carta riconosciuta per deduzione", fill=COL_MUTO,
+                      anchor="nw", font=("Segoe UI", 7))
+        c.config(width=lx + 230, height=TY + 3 * (H + G) + 6)
+        if not attivo:
+            self.l_matrice.config(text="In attesa del gioco…", fg=COL_MUTO)
+            self.l_matrice_avv.config(text="")
+        else:
+            self.l_matrice.config(
+                fg=COL_TXT,
+                text=f"In mano {len(mano)}  ·  uscite {len(usate)}  ·  ancora da uscire {da_uscire}  ·  "
+                     f"mazzo letto (X): {'—' if mazzo is None else mazzo}")
+            self.l_matrice_avv.config(text=(
+                f"⚠️ {mancanti} cart{'a è uscita' if mancanti == 1 else 'e sono uscite'} senza che le vedessi: "
+                f"non so quali, quindi fra le «ancora da uscire» {'ce n’è una' if mancanti == 1 else f'ce ne sono {mancanti}'} "
+                "che in realtà non c'è più. Le % tengono conto di questa incertezza."
+            ) if mancanti > 0 else "")
+        self.f_carte.update_idletasks()
+        self._aggancia_spiegazione()
 
     def _tasto_spiegazione(self):
         self.spieg_attiva = not self.spieg_attiva
@@ -825,6 +938,9 @@ class Finestra:
             self.root.after(250, self._aggiorna)
 
     def _aggiorna_spiegazione(self, dati):
+        if getattr(self, "scheda", "spiegazione") == "carte":
+            self._disegna_matrice(dati)
+            return
         if not isinstance(dati, dict):
             self._scrivi_spiegazione([], "In attesa del gioco…")
             return
