@@ -9,18 +9,31 @@ const ESATTO = new X.Esatto();
 export function calcolaConsiglio(p, target, soglia = 0.20) {
   const mano = [...p.mano], deck = p.mazzoIgnoto;
   const k = p.mazzoX == null ? deck.length : Math.max(0, Math.min(p.mazzoX, deck.length));
+  // dinamico: valore atteso con l'oro che vale 1/soglia volte l'argento (una regola coerente per tutta la partita).
+  // Con l'argento gia' fatto resta solo l'oro: si usa direttamente la probabilita' di oro.
+  const dinamico = target === 0, peso = dinamico && p.punti < 300 ? X.pesoDaSoglia(soglia) : null;
   let res = null, esatto = false;
   if (X.fattibile(k, deck.length)) {          // finale: calcolo esatto (tutte le pescate, gioco perfetto)
     try {
       if (ESATTO.n > 1500000) ESATTO.svuota();  // limite di memoria
-      res = ESATTO.valuta(mano, deck, p.punti, k); esatto = true;
+      res = ESATTO.valuta(mano, deck, p.punti, k, undefined, peso); esatto = true;
     } catch (e) { if (!(e instanceof X.Troppo)) throw e; res = null; }
   }
-  if (!res) res = E.evaluate(mano, deck, p.punti, {sims: SIMULAZIONI, deckLen: p.mazzoX});
+  if (!res) {
+    res = E.evaluate(mano, deck, p.punti, {sims: SIMULAZIONI, deckLen: p.mazzoX});
+    if (peso !== null) for (const r of res) { r.util = r.p300 + (peso - 1) * r.p400; r.peso = peso; }
+  }
   if (!res.length) return null;
-  if (target === 0) target = Math.max(...res.map(r => r.p400)) > soglia ? 400 : 300;       // dinamico: decide a ogni mossa
-  if (p.punti >= 300) target = 400;          // argento gia' fatto: l'unica cosa che resta da guadagnare e' l'oro
-  const rk = esatto ? X.rankEsatto(res, target) : E.rankMoves(res, SIMULAZIONI, target), ord = rk.sorted, best = ord[0], nxt = ord.length > 1 ? ord[1] : null, crit = rk.criterion, tol = rk.tol;
+  let rk;
+  if (peso !== null) {
+    rk = X.rankUtil(res, esatto ? null : SIMULAZIONI);
+    const mx4 = Math.max(...res.map(r => r.p400)), tol4 = esatto ? 1e-9 : Math.max(2 * Math.sqrt(Math.max(mx4, 1 / SIMULAZIONI) * (1 - mx4) / SIMULAZIONI), 1 / SIMULAZIONI);
+    target = mx4 > 0 && rk.sorted[0].p400 >= mx4 - tol4 ? 400 : 300;   // per i testi: verso l'oro o l'argento
+  } else {
+    if (target === 0 || p.punti >= 300) target = 400;               // argento gia' fatto: resta solo l'oro
+    rk = esatto ? X.rankEsatto(res, target) : E.rankMoves(res, SIMULAZIONI, target);
+  }
+  const ord = rk.sorted, best = ord[0], nxt = ord.length > 1 ? ord[1] : null, crit = rk.criterion, tol = rk.tol;
   const maxDisp = p.punti + E.maxRemaining(E.maskOf(mano) | E.maskOf(deck));
   const oroAperto = p.punti >= 400 || maxDisp >= 400, argAperto = p.punti >= 300 || maxDisp >= 300;
   // Terminare conviene quando altri punti non possono piu' cambiare la ricompensa. Solo se e' CERTO: oro gia' fatto,
@@ -43,6 +56,11 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
   const etich = m => (m.type === "play" ? "Gioca " : "Scarta ") + m.cards.map(lungo).join(" · ");
   let perche;
   if (!nxt) perche = "Unica mossa disponibile.";
+  else if (crit === "util") {
+    const pc = x => (x * 100).toFixed(1).replace(/\.0$/, "") + "%";
+    perche = best.util - nxt.util <= tol ? `Alla pari con "${etich(nxt).toLowerCase()}" sul valore${esatto ? " (identico)" : ""}: va bene anche quella; a parità scelgo più oro.`
+      : `Meglio di "${etich(nxt).toLowerCase()}": oro ${pc(best.p400)} e argento ${pc(best.p300)} contro oro ${pc(nxt.p400)} e argento ${pc(nxt.p300)} (valore = argento + ${+(peso - 1).toFixed(2)}×oro).`;
+  }
   else if (crit === "mean") perche = `Batte "${etich(nxt).toLowerCase()}" di ${Math.round(best.mean - nxt.mean)} punti di media.`;
   else {
     const gap = best[crit] - nxt[crit], cosa = crit === "p400" ? "sull'oro" : "sull'argento";

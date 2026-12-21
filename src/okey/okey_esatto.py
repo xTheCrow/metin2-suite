@@ -65,12 +65,14 @@ class Esatto:
     def __init__(self):
         self.p = {}          # stato + need -> probabilita' di fare almeno `need` punti con gioco perfetto
         self.m = {}          # stato        -> punti medi in piu' con il gioco che massimizza i punti
+        self.u = {}          # (peso oro, stato, punti) -> valore atteso (modalita' dinamica)
         self._nuovi = 0
         self._tetto = BUDGET
 
     def svuota(self):
         self.p.clear()
         self.m.clear()
+        self.u.clear()
 
     def _conta(self):
         self._nuovi += 1
@@ -149,9 +151,37 @@ class Esatto:
         self.m[key] = best
         return best
 
+    # ---- valore atteso (modalita' dinamica) ------------------------------------------------
+    def U(self, H, dh, S, ds, k, score, w):
+        """Valore atteso con gioco perfetto per questo obiettivo: bronzo 0, argento 1, oro w.
+        Una sola regola coerente per tutta la partita: niente cambi oro/argento a meta' strada."""
+        if score >= 400:
+            return w
+        Hn, dhn, Sn, dsn = self._norm(H, dh, S, ds)
+        mr = E.max_remaining(Hn | Sn)
+        if score + mr < 300:
+            return 0.0
+        if score >= 300:                       # argento gia' fatto: conta solo l'oro
+            return 1.0 + (w - 1.0) * self.P(Hn, dhn, Sn, dsn, k, 400 - score)
+        if score + mr < 400:                   # oro impossibile: conta solo l'argento
+            return self.P(Hn, dhn, Sn, dsn, k, 300 - score)
+        key = (w, Hn, dhn, Sn, dsn, k, score)
+        v = self.u.get(key)
+        if v is not None:
+            return v
+        self._conta()
+        best = 0.0
+        for pts, k2, fig in self._figli(Hn, dhn, Sn, dsn, k):
+            v = sum(q * self.U(h, a, s, b, k2, score + pts, w) for q, h, a, s, b in fig)
+            if v > best:
+                best = v
+        self.u[key] = best
+        return best
+
     # ---- tutte le mosse, nello stesso formato di okey_engine.evaluate ---------------------
-    def valuta(self, hand, unseen, score, deck_len, budget=BUDGET):
-        """-> lista di mosse con p400, p300, mean (esatti). Solleva Troppo se servono troppi stati."""
+    def valuta(self, hand, unseen, score, deck_len, budget=BUDGET, peso_oro=None):
+        """-> lista di mosse con p400, p300, mean (esatti) e, se peso_oro e' dato, util = valore atteso
+        (argento 1, oro peso_oro) con gioco perfetto. Solleva Troppo se servono troppi stati."""
         k = max(0, min(deck_len, len(unseen)))
         self._nuovi, self._tetto = 0, budget
         H, S = E.mask_of(hand), E.mask_of(unseen)
@@ -170,11 +200,38 @@ class Esatto:
                 r[nome] = sum(w * self.P(h, a, s, b, k - d, need) for w, h, a, s, b in fig)
             extra = sum(w * self.M(h, a, s, b, k - d) for w, h, a, s, b in fig)
             # arrotondo: valori uguali in teoria non devono differire per errori di virgola mobile
-            out.append({**mv, "p400": round(r["p400"], 9), "p300": round(r["p300"], 9),
-                        "mean": round(score + mv["pts"] + extra, 6), "best": None, "esatto": True})
+            mossa = {**mv, "p400": round(r["p400"], 9), "p300": round(r["p300"], 9),
+                     "mean": round(score + mv["pts"] + extra, 6), "best": None, "esatto": True}
+            if peso_oro is not None:
+                mossa["util"] = round(sum(w * self.U(h, a, s, b, k - d, score + mv["pts"], peso_oro)
+                                          for w, h, a, s, b in fig), 9)
+            out.append(mossa)
         return out
 
 
 def rank_esatto(res, target):
     """Come okey_engine.rank_moves ma senza tolleranze statistiche (i valori sono esatti)."""
     return E.rank_moves(res, 10 ** 12, target)
+
+
+def peso_da_soglia(soglia):
+    """Soglia dinamica s -> peso dell'oro: con s = 20% l'oro vale 5 volte l'argento, cosi' fra
+    «argento sicuro» e «oro con probabilita' g, se no bronzo» si sceglie l'oro esattamente quando g > s."""
+    return 1.0 / max(0.01, min(0.99, soglia))
+
+
+def rank_util(res, sims=None):
+    """Ordina per valore atteso (campo util). sims=None: valori esatti, nessuna tolleranza.
+    Con le simulazioni: alla pari se entro 2 errori standard (calcolati dalle % della mossa migliore)."""
+    best = max(res, key=lambda r: r["util"])
+    if sims:
+        w = best.get("peso", 5.0)
+        p3, p4 = best["p300"], best["p400"]
+        var = max(0.0, (p3 - p4) + w * w * p4 - best["util"] ** 2)
+        tol = max(2 * (var / sims) ** 0.5, 1 / sims)
+    else:
+        tol = 1e-9
+    safe = [r for r in res if r["util"] >= best["util"] - tol]
+    srt = sorted(safe, key=lambda r: (-r["p400"], -r["p300"], -r["mean"]))     # alla pari: piu' oro, poi argento
+    excl = sorted([r for r in res if r not in safe], key=lambda r: (-r["util"], -r["mean"]))
+    return {"sorted": srt + excl, "criterion": "util", "tol": tol}

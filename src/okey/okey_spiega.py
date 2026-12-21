@@ -71,8 +71,8 @@ def _pp(x):
 
 
 def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, tol, dinamico=False, soglia=0.20,
-           max_disp=None, sims=1500, esatto=False):
-    """-> [(titolo, [righe])]"""
+           max_disp=None, sims=1500, esatto=False, peso=None):
+    """-> [(titolo, [righe])]. crit == "util": modalita' dinamica a valore atteso (argento 1, oro `peso`)."""
     sezioni = []
     obiettivo = 400 if target_eff >= 400 else 300
     nome_ob = "oro (400)" if obiettivo == 400 else "argento (300)"
@@ -81,6 +81,15 @@ def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, to
     r = []
     if punti >= 300:
         r.append("Obiettivo oro (400): l'argento è già fatto, quindi è l'unica cosa che resta da guadagnare.")
+    elif crit == "util":
+        r.append(f"Modalità dinamica: scelgo la mossa con il valore più alto, valore = argento% + "
+                 f"{peso - 1:g} × oro% (con soglia {soglia * 100:.0f}% l'oro vale {peso:g} volte l'argento). "
+                 f"È la stessa regola per tutta la partita, quindi niente cambi oro/argento a metà strada.")
+        if max(m["p400"] for m in ordinate) == 0:
+            r.append("Nessuna mossa può arrivare all'oro: conta solo l'argento.")
+        else:
+            r.append("Mossa scelta: " + ("quella con più probabilità di oro." if obiettivo == 400 else
+                                         "rinuncia a un po' di oro per proteggere l'argento, perché conviene di più."))
     elif dinamico:
         r.append(f"Modalità dinamica: obiettivo {nome_ob}" + (
             f", perché la miglior mossa ha più del {soglia * 100:.0f}% di probabilità di arrivare a 400."
@@ -96,7 +105,10 @@ def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, to
     sezioni.append(("Situazione", r))
 
     # ---- 2. criterio ---------------------------------------------------------------------
-    if crit == "mean" and best["p400"] == 0 and (obiettivo == 300 and best["p300"] == 0 or obiettivo == 400):
+    if crit == "util":
+        crit_txt = (f"Criterio: 1) valore = argento% + {peso - 1:g} × oro%; 2) a parità, più oro; 3) più argento; "
+                    "4) punteggio medio finale.")
+    elif crit == "mean" and best["p400"] == 0 and (obiettivo == 300 and best["p300"] == 0 or obiettivo == 400):
         crit_txt = (f"Nessuna mossa può più raggiungere {obiettivo}: si sceglie quella che dà il punteggio medio finale più alto.")
     elif obiettivo == 400:
         crit_txt = ("Criterio: 1) probabilità di arrivare ad almeno 400; 2) a parità, punteggio medio finale.")
@@ -149,7 +161,14 @@ def spiega(mano, non_viste, punti, mazzo_x, ordinate, best, target_eff, crit, to
     for m in alt:
         gap = best[prim] - m[prim]
         riga = (f"{_etich(m)}: argento {_pp(m['p300'])}, oro {_pp(m['p400'])}, media {m['mean']:.0f}")
-        if abs(gap) <= tol:
+        if crit == "util":
+            gu = best["util"] - m["util"]
+            if abs(gu) <= tol:
+                riga += " → alla pari sul valore: va bene anche questa; a parità scelgo più oro."
+            else:
+                riga += (f" → valore {m['util'] * 100:.1f} contro {best['util'] * 100:.1f}"
+                         + (": più oro ma perde troppo argento." if m["p400"] > best["p400"] else "."))
+        elif abs(gap) <= tol:
             riga += (f" → alla pari con la consigliata su {'oro' if obiettivo >= 400 else 'argento'}: "
                      f"va bene anche questa; a parità scelgo più punti medi ({best['mean']:.0f} contro {m['mean']:.0f}).")
         else:

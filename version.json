@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.4",
+  "versione": "1.9.5",
   "zip": "metin2_suite_update.zip",
-  "sha256": "ce38cc1272a7c19759ef66c90737a26ffefaa19b944ba2a7ee7018514eb320d6",
+  "sha256": "45ce50e0f4fe05d3df7ee666a251dfd15957c7a426281981c7243c0ef81ad6fa",
   "novita": [
-    "Okey: con argento gia' fatto l'obiettivo e' sempre l'oro (anche in dinamico); mosse alla pari dichiarate equivalenti"
+    "Okey: modalita' dinamica a valore atteso (oro = 1/soglia volte l'argento), una regola coerente per tutta la partita: niente piu' cambi oro/argento a meta' partita"
   ],
   "richiede_installa": false
 }

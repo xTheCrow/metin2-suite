@@ -40,8 +40,8 @@ const kHS = (H, S) => H * 16777216 + S;
 const kRest = (dh, ds, k, need) => dh | (ds << 3) | (k << 8) | (need << 13);
 
 export class Esatto {
-  constructor() { this.p = new Map(); this.m = new Map(); this.n = 0; this.nuovi = 0; this.tetto = BUDGET; }
-  svuota() { this.p.clear(); this.m.clear(); this.n = 0; }
+  constructor() { this.p = new Map(); this.m = new Map(); this.u = new Map(); this.n = 0; this.nuovi = 0; this.tetto = BUDGET; }
+  svuota() { this.p.clear(); this.m.clear(); this.u.clear(); this.n = 0; }
   conta() { this.n++; if (++this.nuovi > this.tetto) throw new Troppo(); }
 
   static norm(H, dh, S, ds) { const L = vive(H | S); return [H & L, dh + pop(H & ~L), S & L, ds + pop(S & ~L)]; }
@@ -96,8 +96,28 @@ export class Esatto {
     inner.set(b, best); return best;
   }
 
+  // valore atteso (modalita' dinamica): bronzo 0, argento 1, oro w, con gioco perfetto. Una regola coerente per tutta la
+  // partita: niente cambi oro/argento a meta' strada.
+  U(H0, dh0, S0, ds0, k, score, w) {
+    if (score >= 400) return w;
+    const [H, dh, S, ds] = Esatto.norm(H0, dh0, S0, ds0), mr = E.maxRemaining(H | S);
+    if (score + mr < 300) return 0;
+    if (score >= 300) return 1 + (w - 1) * this.P(H, dh, S, ds, k, 400 - score);     // argento fatto: conta l'oro
+    if (score + mr < 400) return this.P(H, dh, S, ds, k, 300 - score);              // oro impossibile: conta l'argento
+    const a = kHS(H, S), b = `${w}|${kRest(dh, ds, k, score / 10)}`;
+    let inner = this.u.get(a);
+    if (inner) { const v = inner.get(b); if (v !== undefined) return v; } else { inner = new Map(); this.u.set(a, inner); }
+    this.conta();
+    let best = 0;
+    for (const [pts, k2, fig] of Esatto.figli(H, dh, S, ds, k)) {
+      let v = 0; for (const [q, h, x, s, y] of fig) v += q * this.U(h, x, s, y, k2, score + pts, w);
+      if (v > best) best = v;
+    }
+    inner.set(b, best); return best;
+  }
+
   // tutte le mosse, nello stesso formato di engine.evaluate (p400, p300, mean esatti). Lancia Troppo oltre il tetto.
-  valuta(hand, unseen, score, deckLen, budget = BUDGET) {
+  valuta(hand, unseen, score, deckLen, budget = BUDGET, pesoOro = null) {
     const k = Math.max(0, Math.min(deckLen, unseen.length));
     this.nuovi = 0; this.tetto = budget;
     const H = E.maskOf(hand), S = E.maskOf(unseen);
@@ -111,10 +131,27 @@ export class Esatto {
         r[nome] = Math.round(v * 1e9) / 1e9;          // valori uguali non devono differire per la virgola mobile
       }
       let extra = 0; for (const [w, h, x, s, y] of fig) extra += w * this.M(h, x, s, y, k - d);
-      return {...mv, p400: r.p400, p300: r.p300, mean: Math.round((score + mv.pts + extra) * 1e6) / 1e6, best: null, esatto: true};
+      const out = {...mv, p400: r.p400, p300: r.p300, mean: Math.round((score + mv.pts + extra) * 1e6) / 1e6, best: null, esatto: true};
+      if (pesoOro !== null) { let u = 0; for (const [w, h, x, s, y] of fig) u += w * this.U(h, x, s, y, k - d, score + mv.pts, pesoOro); out.util = Math.round(u * 1e9) / 1e9; }
+      return out;
     });
   }
 }
 
 // come engine.rankMoves ma senza tolleranze statistiche (i valori sono esatti)
 export const rankEsatto = (res, target) => E.rankMoves(res, 1e12, target);
+
+// soglia dinamica s -> peso dell'oro (con s = 20% l'oro vale 5 volte l'argento: fra «argento sicuro» e
+// «oro con probabilita' g, se no bronzo» si sceglie l'oro esattamente quando g > s)
+export const pesoDaSoglia = s => 1 / Math.max(0.01, Math.min(0.99, s));
+
+// ordina per valore atteso (campo util); sims = null: valori esatti, nessuna tolleranza
+export function rankUtil(res, sims = null) {
+  const best = res.reduce((a, b) => b.util > a.util ? b : a);
+  let tol = 1e-9;
+  if (sims) { const w = best.peso ?? 5, v = Math.max(0, (best.p300 - best.p400) + w * w * best.p400 - best.util ** 2); tol = Math.max(2 * Math.sqrt(v / sims), 1 / sims); }
+  const safe = res.filter(r => r.util >= best.util - tol);
+  const srt = [...safe].sort((a, b) => b.p400 - a.p400 || b.p300 - a.p300 || b.mean - a.mean);       // alla pari: piu' oro, poi argento
+  const excl = res.filter(r => !safe.includes(r)).sort((a, b) => b.util - a.util || b.mean - a.mean);
+  return {sorted: [...srt, ...excl], criterion: "util", tol};
+}

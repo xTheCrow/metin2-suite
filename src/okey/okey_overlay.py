@@ -100,24 +100,36 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     mano, deck = list(p.mano), p.mazzo_ignoto
     dl = p.mazzo_x
     k = len(deck) if dl is None else max(0, min(dl, len(deck)))
+    dinamico = target == 0
+    # dinamico: valore atteso con l'oro che vale 1/soglia volte l'argento (una regola coerente per tutta la
+    # partita). Con l'argento gia' fatto resta solo l'oro: si usa direttamente la probabilita' di oro.
+    peso = okey_esatto.peso_da_soglia(soglia) if dinamico and p.punti < 300 else None
     res, esatto = None, False
     if okey_esatto.fattibile(k, len(deck)):   # finale: calcolo esatto (tutte le pescate, gioco perfetto)
         try:
             if len(_ESATTO.p) + len(_ESATTO.m) > 1_500_000:      # limite di memoria (~300 MB)
                 _ESATTO.svuota()
-            res, esatto = _ESATTO.valuta(mano, deck, p.punti, k), True
+            res, esatto = _ESATTO.valuta(mano, deck, p.punti, k, peso_oro=peso), True
         except okey_esatto.Troppo:
             res, esatto = None, False
     if res is None:
         res = E.evaluate(mano, deck, p.punti, sims=SIMULAZIONI, deck_len=dl)
+        if peso is not None:
+            for r in res:
+                r["util"], r["peso"] = r["p300"] + (peso - 1) * r["p400"], peso
     if not res:
         return None
-    dinamico = target == 0
-    if target == 0:                      # dinamico: decide a ogni mossa
-        target = 400 if max(r["p400"] for r in res) > soglia else 300
-    if p.punti >= 300:                   # argento gia' fatto: l'unica cosa che resta da guadagnare e' l'oro
-        target = 400
-    rk = okey_esatto.rank_esatto(res, target) if esatto else E.rank_moves(res, SIMULAZIONI, target)
+    if peso is not None:
+        rk = okey_esatto.rank_util(res, None if esatto else SIMULAZIONI)
+        b = rk["sorted"][0]
+        mx4 = max(r["p400"] for r in res)
+        tol4 = 1e-9 if esatto else max(2 * (max(mx4, 1 / SIMULAZIONI) * (1 - mx4) / SIMULAZIONI) ** 0.5,
+                                       1 / SIMULAZIONI)
+        target = 400 if mx4 > 0 and b["p400"] >= mx4 - tol4 else 300     # per i testi: verso l'oro o l'argento
+    else:
+        if target == 0 or p.punti >= 300:  # argento gia' fatto: l'unica cosa che resta da guadagnare e' l'oro
+            target = 400
+        rk = okey_esatto.rank_esatto(res, target) if esatto else E.rank_moves(res, SIMULAZIONI, target)
     ordinate = rk["sorted"]
     best = ordinate[0]
     nxt = ordinate[1] if len(ordinate) > 1 else None
@@ -167,6 +179,15 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
         " · ".join(lungo(c) for c in m["cards"])
     if nxt is None:
         perche = "Unica mossa disponibile."
+    elif crit == "util":
+        pc = lambda x: f"{x * 100:.1f}%".replace(".0%", "%")
+        if best["util"] - nxt["util"] <= tol:
+            perche = (f'Alla pari con "{etich(nxt).lower()}" sul valore' +
+                      (" (identico)" if esatto else "") + ': va bene anche quella; a parità scelgo più oro.')
+        else:
+            perche = (f'Meglio di "{etich(nxt).lower()}": oro {pc(best["p400"])} e argento {pc(best["p300"])} '
+                      f'contro oro {pc(nxt["p400"])} e argento {pc(nxt["p300"])} '
+                      f'(valore = argento + {peso - 1:g}×oro).')
     elif crit == "mean":
         perche = (f'Batte "{etich(nxt).lower()}" di '
                   f'{best["mean"] - nxt["mean"]:.0f} punti di media.')
@@ -184,7 +205,7 @@ def calcola_consiglio(p: Partita, target, soglia=SOGLIA_DINAMICO):
     try:
         spiegazione = okey_spiega.spiega(
             mano, deck, p.punti, p.mazzo_x, ordinate, best, target, crit, tol,
-            dinamico=dinamico, soglia=soglia, max_disp=max_disp, sims=SIMULAZIONI, esatto=esatto)
+            dinamico=dinamico, soglia=soglia, max_disp=max_disp, sims=SIMULAZIONI, esatto=esatto, peso=peso)
     except Exception:                      # la spiegazione e' un extra: non deve mai bloccare il consiglio
         spiegazione = []
     return {
@@ -768,13 +789,18 @@ class Finestra:
             fresco = time.time() - self.stato.ultimo_ok < 3.0
             target = self.stato.target
             storico = dict(self.stato.storico)
+            soglia = self.stato.soglia
         eff = target
         if target == 0:
-            c = dati.get("consiglio") if isinstance(dati, dict) else None
-            eff = (c or {}).get("target_eff", 300) if isinstance(c, dict) else 300
-        testo = "PUNTA ALL'ORO" if target >= 400 else "PUNTA ALL'ARGENTO" if target == 300 else \
-            ("DINAMICO → ORO" if eff >= 400 else "DINAMICO → ARGENTO")
-        self.l_target.config(text=testo, fg=COL_ORO if eff >= 400 else COL_ARG)
+            # dinamico = valore atteso con l'oro che vale 1/soglia volte l'argento: una regola sola, niente
+            # «→ oro / → argento» che cambia a ogni mossa
+            argento_fatto = isinstance(dati, dict) and (dati.get("punti") or 0) >= 300
+            eff = 400 if argento_fatto else 0
+            testo = "DINAMICO → ORO (argento fatto)" if argento_fatto else \
+                f"DINAMICO (ORO ×{okey_esatto.peso_da_soglia(soglia):g})"
+        else:
+            testo = "PUNTA ALL'ORO" if target >= 400 else "PUNTA ALL'ARGENTO"
+        self.l_target.config(text=testo, fg=COL_ORO if eff >= 400 or eff == 0 else COL_ARG)
         self.l_storico.config(
             text=f"Storico:  oro {storico['oro']}  ·  argento {storico['argento']}  ·  "
                  f"bronzo {storico['bronzo']}")

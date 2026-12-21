@@ -120,8 +120,9 @@ export function avviaOkey(dati, salvaTutto) {
   const pct = p => (p * 100).toFixed(1).replace(".0", "") + "%";
   function disegna() {
     const d = ultimo.dati, fresco = performance.now() - ultimoOk < 3000;
-    const eff = dati.okey_target === "dinamico" ? ((d && d.consiglio && d.consiglio.targetEff) || 300) : targetNum();
-    $("#ok-tgt").textContent = dati.okey_target === "oro" ? "PUNTA ALL'ORO" : dati.okey_target === "argento" ? "PUNTA ALL'ARGENTO" : (eff >= 400 ? "DINAMICO → ORO" : "DINAMICO → ARGENTO");
+    // dinamico = valore atteso con l'oro che vale 1/soglia volte l'argento: una regola sola, niente «→ oro/argento» a ogni mossa
+    const argFatto = d && d.punti >= 300, peso = +(100 / Math.max(1, Math.min(99, dati.okey_soglia))).toFixed(2);
+    $("#ok-tgt").textContent = dati.okey_target === "oro" ? "PUNTA ALL'ORO" : dati.okey_target === "argento" ? "PUNTA ALL'ARGENTO" : (argFatto ? "DINAMICO → ORO (argento fatto)" : `DINAMICO (ORO ×${peso})`);
     $("#ok-storico").textContent = `Storico:  oro ${storico.oro}  ·  argento ${storico.argento}  ·  bronzo ${storico.bronzo}`;
     const set = (id, t) => $(id).textContent = t;
     if (!d || !fresco) {

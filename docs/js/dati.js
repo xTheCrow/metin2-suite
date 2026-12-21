@@ -1,5 +1,5 @@
 // Dati dell'app: stesso formato del programma Windows (metin2_suite.json) per poterli importare.
-export const VERSIONE = "2.0.0-alfa10";
+export const VERSIONE = "2.0.0-alfa11";
 const CHIAVE = "metin2suite.dati.v1";
 export const COLONNE_BASE = [{id: "nemere", nome: "Nemere"}, {id: "razador", nome: "Razador"}, {id: "meley", nome: "Meley"}];
 
