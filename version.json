@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.6",
+  "versione": "1.9.7",
   "zip": "metin2_suite_update.zip",
-  "sha256": "cfc3f7fbea99f4ea391887e1ecc34676cc95dec299adad8b86f1791d63bb64a7",
+  "sha256": "7b148579e71554857462b919b4f0e771f5c398f5b2c32f3190ea6d8063fc27bd",
   "novita": [
-    "Okey: matrice delle 24 carte (in mano / uscite / da uscire) nel modulo sotto il pannello; la Spiegazione resta come seconda scheda"
+    "Okey: correzione testo avviso nella matrice delle carte"
   ],
   "richiede_installa": false
 }

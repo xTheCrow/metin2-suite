@@ -53,7 +53,7 @@ onmessage = async ev => {
       if (fase === "fine" && !fineRegistrata && partita.punti) { fineRegistrata = registrata = true; nuovaFine = partita.esito().toLowerCase(); log.push(`FINE PARTITA punti=${partita.punti} -> ${nuovaFine}`); }
       if (fase !== "fine") fineRegistrata = false;
       dati = {fase, mano: partita.mano, slot: lettura.mano, punti: partita.punti, mazzo: partita.mazzoX, mancanti: partita.mancanti,
-              daPescare: partita.daPescare(), inferite: [...partita.inferite].sort((a, b) => a - b), consiglio, esito: partita.esito()};
+              daPescare: partita.daPescare(), inferite: [...partita.inferite].sort((a, b) => a - b), usate: [...partita.usate].sort((a, b) => a - b), consiglio, esito: partita.esito()};
     }
     postMessage({t: "out", id: m.id, lettura, dati, conf: visione.ultimaConfidenza, log, fine: nuovaFine, ms: performance.now() - t0});
   }

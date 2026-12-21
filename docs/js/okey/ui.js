@@ -128,8 +128,9 @@ export function avviaOkey(dati, salvaTutto) {
     if (!d || !fresco) {
       $("#ok-bronzo").hidden = true; set("#ok-titolo", "In attesa…"); set("#ok-sotto", ""); set("#ok-perche", stream ? "Apri il Gioco di carte Okey nel gioco." : "Premi «Condividi la finestra del gioco».");
       set("#ok-alt", ""); set("#ok-avviso", ""); set("#ok-metodo", ""); for (const i of ["#ok-p400", "#ok-p300", "#ok-punti", "#ok-mazzo"]) set(i, "—");
-      disegnaMano([null, null, null, null, null], new Set(), new Set()); return;
+      disegnaMano([null, null, null, null, null], new Set(), new Set()); disegnaMatrice(null); return;
     }
+    disegnaMatrice(d);
     const cons = d.consiglio, evid = new Set(cons && !cons.termina ? cons.mossa.cards : []);
     const gioca = cons && cons.mossa.type === "play", colEv = gioca ? "#7CFC00" : "#ff5040";
     disegnaMano(d.slot, evid, new Set(d.inferite), colEv);
@@ -163,6 +164,33 @@ export function avviaOkey(dati, salvaTutto) {
       $("#ok-metodo").classList.toggle("esatto", !!cons.esatto);
       set("#ok-alt", cons.alternative.length ? "Alternative:\n" + cons.alternative.map(a => `${a.nome.padEnd(16)} ${a.pts ? "+" + a.pts + " " : "   "}oro ${pct(a.p400).padStart(6)} arg ${pct(a.p300).padStart(6)}`).join("\n") : "");
     }
+  }
+
+  // --- matrice delle 24 carte: in mano, uscite, ancora da uscire -------------
+  let chiaveMatrice = null;
+  try { const v = localStorage.getItem("metin2suite.okey.matrice"); if (v !== null) $("#ok-carte").open = v === "1"; } catch {}
+  $("#ok-carte").addEventListener("toggle", () => { try { localStorage.setItem("metin2suite.okey.matrice", $("#ok-carte").open ? "1" : "0"); } catch {} });
+  function disegnaMatrice(d) {
+    const set = (id, t) => $(id).textContent = t;
+    const attivo = !!d && d.fase !== "attesa";
+    const mano = new Set(attivo ? d.mano : []), usate = new Set(attivo ? (d.usate || []) : []), inf = new Set(attivo ? d.inferite : []);
+    const mancanti = attivo ? (d.mancanti || 0) : 0, mazzo = attivo ? d.mazzo : null;
+    const chiave = JSON.stringify([attivo, [...mano].sort(), [...usate], [...inf], mancanti, mazzo]);
+    if (chiave === chiaveMatrice) return;
+    chiaveMatrice = chiave;
+    const COL = ["#2a7fd0", "#d03030", "#e0b820"];
+    let h = '<span></span>' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<span class="mh">${n}</span>`).join(""), daUscire = 0;
+    for (let col = 0; col < 3; col++) {
+      h += `<span class="mr" style="color:${COL[col]}">${E.COL_NAME[col]}</span>`;
+      for (let n = 1; n <= 8; n++) {
+        const c = E.cid(n, col), u = usate.has(c), m = mano.has(c);
+        if (!u && !m) daUscire++;
+        h += `<span class="mc c${col}${u ? " uscita" : ""}${m ? " mano" : ""}" title="${n} ${E.COL_NAME[col]}: ${u ? "già uscita" : m ? "in mano" : "ancora da uscire"}">${n}${inf.has(c) ? '<span class="q">?</span>' : ""}</span>`;
+      }
+    }
+    $("#ok-matrice").innerHTML = h;
+    set("#ok-mat-info", attivo ? `In mano ${mano.size} · uscite ${usate.size} · ancora da uscire ${daUscire} · mazzo letto (X): ${mazzo ?? "—"}` : "In attesa del gioco…");
+    set("#ok-mat-avv", mancanti > 0 ? `⚠️ ${mancanti} ${mancanti === 1 ? "carta è uscita" : "carte sono uscite"} senza che le vedessi: non so quali, quindi fra le «ancora da uscire» ${mancanti === 1 ? "ce n'è una che in realtà non c'è più" : `ce ne sono ${mancanti} che in realtà non ci sono più`}. Le % tengono conto di questa incertezza.` : "");
   }
 
   // --- diagnostica ----------------------------------------------------------

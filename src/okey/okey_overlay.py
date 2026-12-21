@@ -670,8 +670,10 @@ class Finestra:
                      f"mazzo letto (X): {'—' if mazzo is None else mazzo}")
             self.l_matrice_avv.config(text=(
                 f"⚠️ {mancanti} cart{'a è uscita' if mancanti == 1 else 'e sono uscite'} senza che le vedessi: "
-                f"non so quali, quindi fra le «ancora da uscire» {'ce n’è una' if mancanti == 1 else f'ce ne sono {mancanti}'} "
-                "che in realtà non c'è più. Le % tengono conto di questa incertezza."
+                f"non so quali, quindi fra le «ancora da uscire» "
+                + ("ce n'è una che in realtà non c'è più" if mancanti == 1 else
+                   f"ce ne sono {mancanti} che in realtà non ci sono più")
+                + ". Le % tengono conto di questa incertezza."
             ) if mancanti > 0 else "")
         self.f_carte.update_idletasks()
         self._aggancia_spiegazione()

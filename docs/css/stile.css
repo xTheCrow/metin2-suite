@@ -69,3 +69,21 @@ details summary{cursor:pointer;color:var(--MUTED);font-weight:600}
 .pn-bronzo{background:#c03020;color:#fff;font-weight:700;font-size:13px;text-align:center;padding:6px;border-radius:6px;margin-bottom:8px}.pn-bronzo[hidden]{display:none}.pn-bronzo.argento{background:#c8d0d8;color:#1a1408}.pn-bronzo.oro{background:#f0c030;color:#1a1408}
 
 .fig-guida{margin:8px 0 12px}.fig-guida img{max-width:100%;border-radius:8px;border:1px solid var(--LINE,#3a2a10);display:block}.fig-guida figcaption{color:var(--MUTED);font-size:12px;margin-top:4px}
+
+/* matrice delle 24 carte (Okey) */
+.pn-carte{margin-top:8px;border-top:1px solid #6b4c1a;padding-top:6px}
+.pn-carte summary{cursor:pointer;color:#f0c030;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.matrice{display:grid;grid-template-columns:44px repeat(8,1fr);gap:4px;margin-top:6px;align-items:center}
+.matrice .mh{color:#8a7040;font-size:10px;font-weight:700;text-align:center}
+.matrice .mr{font-size:10px;font-weight:700;text-align:right;padding-right:4px}
+.mc{display:inline-flex;align-items:center;justify-content:center;height:32px;border-radius:3px;color:#fff;font:700 15px Georgia,serif;position:relative;box-sizing:border-box;border:1px solid #10202a}
+.mc.c0{background:#2a7fd0}.mc.c1{background:#d03030}.mc.c2{background:#e0b820}
+.mc.mano{border:3px solid #5a9a35}
+.mc.uscita{background:#1c140a;border-color:#3a2e1c;background-image:linear-gradient(to top right,transparent calc(50% - 1px),#5a4a2a calc(50% - 1px),#5a4a2a calc(50% + 1px),transparent calc(50% + 1px))}
+.mc.uscita.c0{color:#2c4a68}.mc.uscita.c1{color:#683030}.mc.uscita.c2{color:#6a5a24}
+.mc .q,.mat-q{position:absolute;top:1px;right:3px;font:700 9px sans-serif;color:#fff}
+.mat-q{position:static;color:#f0d080}
+.mat-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:10px;color:#8a7040;margin-top:6px}
+.mat-legenda .mc{width:18px;height:20px;font-size:10px}
+.mat-info{font-size:11px;color:#f0d080;margin-top:4px}
+.mat-avv{font-size:10px;color:#ff8070;margin-top:2px;white-space:pre-wrap}
