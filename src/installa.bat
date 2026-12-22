@@ -1,16 +1,6 @@
 @echo off
+rem Metin2 Suite: installazione. Il lavoro lo fa installa.ps1 (cerca Python, se manca lo installa, poi le librerie).
 cd /d "%~dp0"
-echo === Metin2 Suite: installazione ===
-where python >nul 2>nul
-if %errorlevel% neq 0 (
-  echo Python non trovato: lo installo con winget...
-  winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
-  echo.
-  echo Python installato. CHIUDI questa finestra e riapri installa.bat per continuare.
-  pause
-  exit /b
-)
-python -m pip install --upgrade -r requirements.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installa.ps1"
 echo.
-echo Fatto. Avvia il programma con avvia.bat
 pause

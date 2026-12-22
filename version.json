@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.8",
+  "versione": "1.9.9",
   "zip": "metin2_suite_update.zip",
-  "sha256": "2ee56ee24defe400bbfcf3270a66edc1122ebbeee94c8be2a4bc97a0b6fd6662",
+  "sha256": "87ec37a60046b66d9147d5e1cd1491d9108462cedf7052fbbd9f3f168bc3549d",
   "novita": [
-    "Okey: lettura 10 volte al secondo catturando solo il riquadro della finestra Okey (prima 3 volte, tutto lo schermo)"
+    "Installer: se manca Python lo installa da solo (winget o installer ufficiale python.org con firma verificata), senza dover riaprire la finestra"
   ],
   "richiede_installa": false
 }
