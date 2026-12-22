@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.7",
+  "versione": "1.9.8",
   "zip": "metin2_suite_update.zip",
-  "sha256": "7b148579e71554857462b919b4f0e771f5c398f5b2c32f3190ea6d8063fc27bd",
+  "sha256": "2ee56ee24defe400bbfcf3270a66edc1122ebbeee94c8be2a4bc97a0b6fd6662",
   "novita": [
-    "Okey: correzione testo avviso nella matrice delle carte"
+    "Okey: lettura 10 volte al secondo catturando solo il riquadro della finestra Okey (prima 3 volte, tutto lo schermo)"
   ],
   "richiede_installa": false
 }

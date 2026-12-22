@@ -43,6 +43,7 @@ export function avviaOkey(dati, salvaTutto) {
       for (const l of m.log) tlog(l);
       if (m.fine) { storico[m.fine]++; salvaStorico(); }
       ultimo = {dati: m.dati, lettura: m.lettura, conf: m.conf, ms: m.ms};
+      if (m.dati) ultimo.dati = conConsiglio(m.dati);
       if (m.lettura) {
         ultimoOk = performance.now();
         const o = m.lettura.origine;
@@ -58,12 +59,35 @@ export function avviaOkey(dati, salvaTutto) {
       disegna(); anteprima();
     };
     worker.postMessage({t: "init", base: BASE});
+    calc = new Worker(new URL("./calcolo.js", import.meta.url), {type: "module"});
+    calc.onerror = e => tlog("ERRORE calcolo: " + (e.message || e));
+    calc.onmessage = ev => {
+      const r = ev.data; calcInCorso = null;
+      if (r.errore) tlog("ERRORE calcolo consiglio: " + r.errore);
+      calcRisultato = {chiave: r.chiave, consiglio: r.consiglio};
+      if (r.ms > 800) tlog(`calcolo lungo: ${Math.round(r.ms)} ms`);
+      if (calcAttesa && calcAttesa.chiave !== r.chiave) { const q = calcAttesa; calcAttesa = null; chiediCalcolo(q); } else calcAttesa = null;
+      disegna();
+    };
+  }
+  // --- consiglio: un calcolo alla volta; se nel frattempo lo stato cambia, si calcola solo l'ultimo -------------
+  let calc = null, calcInCorso = null, calcAttesa = null, calcRisultato = {chiave: null, consiglio: null};
+  function chiediCalcolo(req) {
+    if (calcInCorso === req.chiave || calcRisultato.chiave === req.chiave) return;
+    if (calcInCorso) { calcAttesa = req; return; }
+    calcInCorso = req.chiave; calc.postMessage({t: "calcola", ...req});
+  }
+  function conConsiglio(d) {        // aggiunge ai dati della lettura il consiglio, se e' gia' pronto per QUESTO stato
+    if (!d || !d.richiesta) return d;
+    const chiave = JSON.stringify([d.richiesta.chiave, targetNum(), dati.okey_soglia]);
+    chiediCalcolo({...d.richiesta, chiave, target: targetNum(), soglia: dati.okey_soglia / 100});
+    return calcRisultato.chiave === chiave ? {...d, consiglio: calcRisultato.consiglio} : d;
   }
 
   // --- cattura ------------------------------------------------------------
   async function condividi() {
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: 10}, audio: false});
+      stream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: 30}, audio: false});
     } catch (e) { stato("condivisione annullata", "no"); return; }
     video = document.createElement("video"); video.muted = true; video.srcObject = stream; await video.play();
     stream.getVideoTracks()[0].onended = ferma;
@@ -71,7 +95,7 @@ export function avviaOkey(dati, salvaTutto) {
     roi = null; atteso = null; occupato = false;
     $("#ok-condividi").hidden = true; $("#ok-ferma").hidden = false; stato("in ascolto…", "");
     tlog(`AVVIO condivisione ${video.videoWidth}x${video.videoHeight}`);
-    fermaClock = avviaOrologio(tick, 330);
+    fermaClock = avviaOrologio(tick, 80);        // finestra trovata: una lettura ogni ~0,08 s (il worker ci mette pochi ms)
   }
   function ferma() {
     if (fermaClock) fermaClock(); fermaClock = null;
@@ -119,6 +143,7 @@ export function avviaOkey(dati, salvaTutto) {
   }
   const pct = p => (p * 100).toFixed(1).replace(".0", "") + "%";
   function disegna() {
+    if (ultimo.dati) ultimo.dati = conConsiglio(ultimo.dati);
     const d = ultimo.dati, fresco = performance.now() - ultimoOk < 3000;
     // dinamico = valore atteso con l'oro che vale 1/soglia volte l'argento: una regola sola, niente «→ oro/argento» a ogni mossa
     const argFatto = d && d.punti >= 300, peso = +(100 / Math.max(1, Math.min(99, dati.okey_soglia))).toFixed(2);

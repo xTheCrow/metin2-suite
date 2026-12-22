@@ -40,7 +40,7 @@ export class Partita {
 
     let cambiato = false;
     const puntiPrima = this.punti;                 // per lo storico, prima che la nuova partita lo azzeri
-    if (punti !== null && this.nPunti >= Partita.CONFERME && punti % 10 === 0 && punti !== this.punti && (punti > this.punti || (x === 24 && !ids.length) || this.nPunti >= 4)) { this.punti = punti; cambiato = true; }
+    if (punti !== null && this.nPunti >= Partita.CONFERME && punti % 10 === 0 && punti !== this.punti && (punti > this.punti || (x === 24 && !ids.length) || this.nPunti >= 10)) { this.punti = punti; cambiato = true; }
     if ((x === 24 && !ids.length && (this.iniziata || this.mano.length || this.usate.size)) || (this.mazzoX !== null && x > this.mazzoX)) {   // nuova partita (o mazzo rimescolato)
       this.puntiPrecedente = puntiPrima; this.nPartita++;
       this.reset(); this.punti = (punti !== null && punti % 10 === 0 && punti < 300) ? punti : 0; this.cand = null; if (x === 24) this.mazzoX = 24; return true;
@@ -64,7 +64,7 @@ export class Partita {
     return true;
   }
   /** carte in gioco diverse da quelle memorizzate ma mazzo illeggibile: il consiglio sarebbe quello vecchio */
-  get bloccata() { return this.disallineate >= 3; }
+  get bloccata() { return this.disallineate >= 8; }       // ~1 s alla velocita' di cattura (circa 8-10 letture al secondo)
   get mazzoIgnoto() { return Array.from({length: 24}, (_, c) => c).filter(c => !this.usate.has(c) && !this.mano.includes(c)); }
   get mancanti() { return this.mazzoX === null ? 0 : (24 - this.mazzoX) - (this.usate.size + this.mano.length); }
   fase() {

@@ -89,7 +89,7 @@ class Partita:
             # il punteggio di una partita non cala mai: un valore piu' basso ma stabile (4+ frame) vuol dire che
             # quello memorizzato era una lettura sbagliata o l'avanzo della partita precedente
             if punti % 10 == 0 and punti != self.punti and (
-                    punti > self.punti or (x == 24 and not ids) or self.n_punti >= 4):
+                    punti > self.punti or (x == 24 and not ids) or self.n_punti >= 10):
                 self.punti = punti
                 cambiato = True
 
@@ -139,8 +139,8 @@ class Partita:
     @property
     def bloccata(self):
         """Le carte in gioco non sono piu' quelle memorizzate ma il mazzo non si legge: il consiglio sarebbe
-        quello della mano precedente, quindi va sospeso (~1 s di letture coerenti a 3 frame/s)."""
-        return self.disallineate >= 3
+        quello della mano precedente, quindi va sospeso (~1 s di letture coerenti)."""
+        return self.disallineate >= 8        # ~1 s a 8-10 letture al secondo
 
     @property
     def mazzo_ignoto(self):

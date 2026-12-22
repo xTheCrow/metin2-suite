@@ -73,7 +73,9 @@ COL_MUTO = "#8a7040"
 COL_VERDE = "#5a9a35"
 COL_ROSSO = "#c03020"
 COL_CARTE = ("#2a7fd0", "#d03030", "#e0b820")     # blu, rosso, giallo
-FPS = 3
+FPS = 10                 # letture al secondo con la finestra Okey trovata (si cattura solo il suo riquadro: pochi ms)
+RICERCA_OGNI = 0.9       # s fra due ricerche a tutto schermo quando la finestra non c'e' (quella e' la parte pesante)
+MARGINI_ROI = {"sx": 185, "su": 245, "dx": 150, "giu": 45}     # riquadro catturato attorno all'ancora "Punti"
 SIMULAZIONI = 1500
 
 
@@ -283,6 +285,9 @@ def ciclo_cattura(stato: Stato, immagine=None):
 
     sct = mss.mss() if (mss and immagine is None) else None
     monitor = sct.monitors[0] if sct else None
+    roi = None              # riquadro catturato (coordinate assolute dello schermo) quando la finestra e' trovata
+    atteso_roi = None
+    ultima_ricerca = 0.0
     log(f"AVVIO  sorgente={'immagine ' + immagine if immagine else monitor}  "
         f"log={os.path.basename(FILE_LOG)}")
     try:
@@ -290,10 +295,39 @@ def ciclo_cattura(stato: Stato, immagine=None):
             t0 = time.time()
             try:
                 if immagine:
-                    schermo = cv2.imread(immagine)
+                    schermo, origine_cattura = cv2.imread(immagine), (0, 0)
+                elif roi:
+                    # finestra gia' trovata: catturo solo il suo riquadro (pochi ms invece di tutto lo schermo)
+                    schermo = cv2.cvtColor(np.array(sct.grab(roi)), cv2.COLOR_BGRA2BGR)
+                    origine_cattura = (roi["left"], roi["top"])
+                    visione.ultima = atteso_roi
                 else:
+                    if t0 - ultima_ricerca < RICERCA_OGNI:          # finestra non trovata: cerco piano
+                        time.sleep(0.05)
+                        continue
+                    ultima_ricerca = t0
                     schermo = cv2.cvtColor(np.array(sct.grab(monitor)), cv2.COLOR_BGRA2BGR)
+                    origine_cattura = (monitor["left"], monitor["top"])
+                    visione.ultima = None
                 lettura = visione.leggi(schermo)
+                if sct is not None:
+                    if lettura is None:
+                        if roi:
+                            log("finestra persa: ricerca su tutto lo schermo")
+                        roi = None
+                    else:
+                        ox, oy = lettura["origine"]
+                        if roi is None:          # trovata a tutto schermo: da ora catturo solo il riquadro utile
+                            g = MARGINI_ROI
+                            gx, gy = origine_cattura[0] + ox, origine_cattura[1] + oy       # ancora in coordinate assolute
+                            l0, t0_ = max(monitor["left"], gx - g["sx"]), max(monitor["top"], gy - g["su"])
+                            r0 = min(monitor["left"] + monitor["width"], gx + g["dx"])
+                            b0 = min(monitor["top"] + monitor["height"], gy + g["giu"])
+                            roi = {"left": l0, "top": t0_, "width": r0 - l0, "height": b0 - t0_}
+                            atteso_roi = (gx - l0, gy - t0_)
+                            log(f"FINESTRA TROVATA in ({gx},{gy}) -> cattura ridotta {roi['width']}x{roi['height']}")
+                        else:
+                            atteso_roi = (ox, oy)
                 if lettura is None:
                     if not mancante:
                         log(f"FINESTRA NON TROVATA  confidenza_max="
@@ -377,7 +411,7 @@ def ciclo_cattura(stato: Stato, immagine=None):
                             "fase": fase, "mano": list(partita.mano),
                             "slot": lettura["mano"], "punti": partita.punti,
                             "origine": tuple(int(v) for v in lettura["origine"]),
-                            "orig_schermo": (monitor["left"], monitor["top"]) if monitor else (0, 0),
+                            "orig_schermo": origine_cattura,
                             "mazzo": partita.mazzo_x, "mancanti": partita.mancanti,
                             "da_pescare": partita.da_pescare(),
                             "inferite": sorted(partita.inferite), "usate": sorted(partita.usate),

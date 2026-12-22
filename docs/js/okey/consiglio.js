@@ -74,3 +74,14 @@ export function calcolaConsiglio(p, target, soglia = 0.20) {
     p400: best.p400, p300: best.p300, oroAperto, argAperto, targetEff: target, esatto, termina, terminaPerche, maxDisp,
   };
 }
+
+// Preparazione in anticipo (tempi morti): risolve un pezzo del finale esatto di una posizione futura, entro `budget`
+// stati nuovi. I risultati restano nella memoria condivisa. -> true se la posizione e' completa.
+export const MAZZO_ESATTO = X.MAZZO_MAX;
+export function riscalda(p, target, soglia, budget) {
+  const deck = p.mazzoIgnoto, k = Math.max(0, Math.min(p.mazzoX, deck.length));
+  if (!X.fattibile(k, deck.length)) return true;
+  const peso = target === 0 && p.punti < 300 ? X.pesoDaSoglia(soglia) : null;
+  try { ESATTO.valuta(p.mano, deck, p.punti, k, budget, peso); return true; }
+  catch (e) { if (e instanceof X.Troppo) return false; throw e; }
+}
