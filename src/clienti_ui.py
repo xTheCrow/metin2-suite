@@ -136,6 +136,10 @@ class SchedaClient:
                 sp.bind("<FocusOut>", lambda _e: self._salva_opz())
                 sp.bind("<Return>", lambda _e: self._salva_opz())
                 self.var[(chiave, i)] = v
+        b_pred = tk.Label(self.f_casc, text="↺ predefinito", bg=c["SURF"], fg=c["MUTED"], font=app.f_small,
+                          cursor="hand2")
+        b_pred.pack(side="left", padx=(int(12 * k), 0))
+        b_pred.bind("<Button-1>", lambda _e: self._cascata_predefinita())
         self.v_dav = tk.StringVar(value=d.client_davanti if d.client_davanti in ("ultimo", "primo") else "ultimo")
         self.f_dav = tk.Frame(self.f_opz, bg=c["SURF"])
         self.f_dav.pack(fill="x", pady=(int(6 * k), 0))
@@ -201,6 +205,15 @@ class SchedaClient:
             self.f_opz.pack(fill="x", after=self.r1)
         else:
             self.f_opz.pack_forget()
+
+    def _cascata_predefinita(self):
+        """Cascata dall'angolo in alto a sinistra, attaccata al bordo, con le barre del titolo in vista (passo 88x29)."""
+        for (chiave, i), v in self.var.items():
+            v.set(str({"margine": (0, 0), "passo": (88, 29)}[chiave][i]))
+        self.v_dav.set("ultimo")
+        self.app.d.ventaglio_angolo = "alto-sx"
+        self._colora_angolo()
+        self._salva_opz()
 
     def _angolo(self, v):
         self.app.d.ventaglio_angolo = v

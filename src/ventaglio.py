@@ -8,9 +8,10 @@ L'applicazione alle finestre (spostamento, ordine, ripristino) e' in clienti.py.
 ANGOLI = {"alto-sx": "in alto a sinistra", "alto-dx": "in alto a destra",
           "basso-sx": "in basso a sinistra", "basso-dx": "in basso a destra"}
 PASSO_MIN = 12
+PASSO_PREDEFINITO = (88, 29)     # si vede la barra del titolo (30 px) e una striscia a sinistra di ogni client
 
 
-def calcola(dimensioni, area, angolo="alto-sx", margine=(0, 0), passo=(45, 50)):
+def calcola(dimensioni, area, angolo="alto-sx", margine=(0, 0), passo=PASSO_PREDEFINITO):
     """Posizioni del ventaglio.
     dimensioni = [(w, h), ...] delle finestre nell'ordine scelto (la prima sta nell'angolo)
     area       = (x, y, w, h) dello schermo utile

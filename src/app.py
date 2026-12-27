@@ -50,7 +50,7 @@ if sys.platform == "win32":             # testo nitido sugli schermi con scala >
     except Exception:
         pass
 
-VERSIONE = "1.9.9"
+VERSIONE = "1.10.0"
 NOME_APP = "Metin2Suite"
 QUI = os.path.dirname(os.path.abspath(__file__))
 COLONNE_BASE = [{"id": "nemere", "nome": "Nemere"}, {"id": "razador", "nome": "Razador"},
@@ -146,7 +146,7 @@ class Dati:
         self.repo = ""                                   # "utente/repo" GitHub da cui aggiornare
         self.ventaglio_angolo = "alto-sx"                # da quale angolo parte il ventaglio
         self.ventaglio_margine = [0, 0]                  # distanza dal bordo dello schermo (x, y)
-        self.ventaglio_passo = [45, 50]                  # spostamento tra un client e il successivo
+        self.ventaglio_passo = [88, 29]                  # spostamento tra un client e il successivo (barra del titolo in vista)
         self.client_exe = ""                             # nome del processo dei client Metin2
         self.client_layout, self.client_ordine, self.client_davanti = "Cascata", "Apertura", "ultimo"
         self.end = {}                    # "id|dungeon" -> timestamp di scadenza
@@ -179,6 +179,8 @@ class Dati:
                         setattr(self, chiave_v, v)
                 except (TypeError, ValueError):
                     pass
+            if self.ventaglio_passo == [45, 50]:          # vecchio predefinito (fino alla 1.9.9): passo al nuovo
+                self.ventaglio_passo = [88, 29]
             self.client_exe = str(d.get("client_exe", self.client_exe))
             self.client_layout = d.get("client_layout", self.client_layout)
             self.client_ordine = d.get("client_ordine", self.client_ordine)

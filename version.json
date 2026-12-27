@@ -1,9 +1,9 @@
 {
-  "versione": "1.9.9",
+  "versione": "1.10.0",
   "zip": "metin2_suite_update.zip",
-  "sha256": "87ec37a60046b66d9147d5e1cd1491d9108462cedf7052fbbd9f3f168bc3549d",
+  "sha256": "52d65d9b16ef829a6008ae5fa44cb11784807fdca437108900e13fb3e0b97ea7",
   "novita": [
-    "Installer: se manca Python lo installa da solo (winget o installer ufficiale python.org con firma verificata), senza dover riaprire la finestra"
+    "Client: cascata predefinita come nello screenshot (angolo in alto a sinistra, passo 88x29: barre del titolo in vista), calcolata sui bordi visibili delle finestre; pulsante «predefinito»"
   ],
   "richiede_installa": false
 }

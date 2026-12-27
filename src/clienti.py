@@ -53,7 +53,7 @@ def layout_griglia(sizes, area, forza_colonne=None):
     return [(int(round(x0 + (i % cols) * sx)), int(round(y0 + (i // cols) * sy))) for i in range(n)]
 
 
-def layout_cascata(sizes, area, angolo="alto-sx", margine=(0, 0), passo=(45, 50)):
+def layout_cascata(sizes, area, angolo="alto-sx", margine=(0, 0), passo=(88, 29)):
     """Cascata da un angolo dello schermo, con margine e passo (x, y); il passo si riduce se non entrano tutte."""
     from ventaglio import calcola
     return calcola(sizes, area, angolo, margine, passo)[0]
@@ -444,14 +444,33 @@ def disponi(backend, clienti, nome_layout, area, opz=None):
             if r:
                 c.rect, c.minimizzata = r, False
     salva_posizioni(clienti)
-    sizes = [c.dim for c in clienti]
+    # Windows 10/11 aggiunge attorno alle finestre bordi invisibili di qualche pixel: calcolo la disposizione sui
+    # bordi VISIBILI (margine 0 = finestra attaccata all'angolo, passo = distanza fra i bordi che si vedono) e poi
+    # sposto il rettangolo vero della finestra della stessa differenza.
+    vis = getattr(backend, "bordi_visibili", None)
+    sizes, scarti = [], []
+    for c in clienti:
+        w, h = c.dim
+        ox = oy = 0
+        if vis:
+            try:
+                b = vis(c.hwnd)
+            except Exception:                                # noqa
+                b = None
+            if b and b[2] > 0 and b[3] > 0:
+                dx, dy = b[0] - c.rect[0], b[1] - c.rect[1]
+                if 0 <= dx <= 20 and 0 <= dy <= 20:          # valori sensati: altrimenti ignoro
+                    ox, oy, w, h = dx, dy, b[2], b[3]
+        sizes.append((w, h))
+        scarti.append((ox, oy))
     if nome_layout == "Cascata":
         pos = layout_cascata(sizes, area, opz.get("angolo", "alto-sx"), opz.get("margine", (0, 0)),
-                             opz.get("passo", (45, 50)))
+                             opz.get("passo", (88, 29)))
     else:
         pos = LAYOUT[nome_layout](sizes, area)
     esiti = []
-    for c, (x, y) in zip(clienti, pos):
+    for c, (x, y), (ox, oy) in zip(clienti, pos, scarti):
+        x, y = x - ox, y - oy
         r = backend.sposta(c.hwnd, x, y, in_primo_piano=False)
         esiti.append((c, (x, y), _ok(r), _err(r)))
     # seconda passata, a spostamenti finiti: ordine di sovrapposizione deterministico
